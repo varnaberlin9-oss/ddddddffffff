@@ -1,0 +1,3128 @@
+
+_
+end, function(v) return string.format("%.2f", v) end)
+makeSliderRow("Mobile Btn Size", UI.mobileSize or 1.2, 0.70, 2.00, n(), function(v)
+UI.mobileSize = math.clamp(v, 0.7, 2)
+applyMobileSize()
+_G._EvoraMobileSize = UI.mobileSize
+end, function(v) return string.format("%.2f", v) end)
+makeSliderRow("Steal Bar Scale", UI.stealBarSize or 1, 0.50, 2.00, n(), function(v)
+UI.stealBarSize = math.clamp(v, 0.5, 2)
+applyStealBarSize()
+_G._EvoraStealBarSize = UI.stealBarSize
+end, function(v) return string.format("%.2f", v) end)
+makeToggleRow("Show Auto Grab GUI", UI.showStealBar ~= false, n(), function(on)
+UI.showStealBar = on == true
+_G._EvoraUIShowStealBar = on == true
+if stealBar then stealBar.Visible = on == true end
+pcall(function() if saveAllSettings then saveAllSettings() end end)
+end)
+_G._EvoraStealStyle = "Old"
+pcall(function() if _G._EvoraApplyStealStyle then _G._EvoraApplyStealStyle(true) end end)
+makeToggleRow("Edit Mobile Positions", UI.mobileEdit, n(), function(on)
+UI.mobileEdit = on; _G._EvoraMobileEdit = on
+pcall(function() if saveAllSettings then saveAllSettings() end end)
+end)
+makeToggleRow("Show Mobile Buttons", _G._EvoraShowMobileButtons ~= false, n(), function(on)
+_G._EvoraShowMobileButtons = on
+if _G._SurfApplyMobileVis then _G._SurfApplyMobileVis() end
+end)
+makeToggleRow("Lock UI", UI.lockWholeUI == true, n(), function(on)
+UI.lockWholeUI = on
+_G._EvoraLockWholeUI = on
+pcall(function() if saveAllSettings then saveAllSettings() end end)
+end)
+end
+local function loadKeybinds()
+clearScroll()
+contentTitle.Text = "KEYBINDS"
+local o = 0
+local function n() o = o + 1; return o end
+_G._SurfKeybindSound = false
+local function isGamepadInput(inp)
+local t = inp.UserInputType
+return t == Enum.UserInputType.Gamepad1 or t == Enum.UserInputType.Gamepad2
+or t == Enum.UserInputType.Gamepad3 or t == Enum.UserInputType.Gamepad4
+or (inp.KeyCode and tostring(inp.KeyCode):find("Button") ~= nil)
+end
+local function isBindable(inp)
+if inp.KeyCode == Enum.KeyCode.Unknown then return false end
+if inp.UserInputType == Enum.UserInputType.Keyboard then return true end
+if isGamepadInput(inp) then return true end
+return false
+end
+local PRETTY = { LeftShift = "L-SHIFT", RightShift = "R-SHIFT", LeftControl = "L-CTRL", RightControl = "R-CTRL",
+LeftAlt = "L-ALT", RightAlt = "R-ALT", Backspace = "BKSP", Return = "ENTER", Space = "SPACE",
+Zero = "0", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9",
+Minus = "-", Equals = "=", Comma = ",", Period = ".", Slash = "/", Backquote = "`" }
+local function pretty(code)
+if not code then return "NONE" end
+local nm = tostring(code.Name):gsub("^Button", "")
+return string.upper(PRETTY[nm] or nm)
+end
+local function save() pcall(function() if saveAllSettings then saveAllSettings() end end) end
+local refreshers = {}
+local function refreshAll() for _, f in ipairs(refreshers) do pcall(f) end end
+local active = nil
+local function stopListen() if active then local a = active; active = nil; a() end end
+local function startListen(entry, chip)
+stopListen()
+_anyKeyListening = true
+local startT = tick()
+local conn
+local function finish()
+if conn then conn:Disconnect(); conn = nil end
+task.delay(0.05, function() _anyKeyListening = false end)
+refreshAll()
+end
+active = finish
+chip.Text = "PRESS..."
+chip.TextColor3 = VestTheme.hi
+conn = UIS.InputBegan:Connect(function(inp)
+if inp.KeyCode == Enum.KeyCode.Escape then stopListen(); return end
+if inp.KeyCode == Enum.KeyCode.Backspace or inp.KeyCode == Enum.KeyCode.Delete then
+entry.kb = nil; entry.gp = nil; save(); stopListen(); return
+end
+local pad = isGamepadInput(inp)
+if pad and tick() - startT < 0.15 then return end
+if not isBindable(inp) then return end
+local code = inp.KeyCode
+for nm, e in pairs(KB) do
+if e ~= entry and type(e) == "table" then
+if e.kb == code then e.kb = nil end
+if e.gp == code then e.gp = nil end
+end
+end
+if pad then entry.gp = code; entry.kb = nil else entry.kb = code; entry.gp = nil end
+save()
+stopListen()
+end)
+end
+local function makeKeybindRow(labelText, kbEntry, entryName, order)
+if not kbEntry then return end
+local row = Instance.new("Frame", scroll)
+row.Name = "KeybindRow"
+row.Size = UDim2.new(1, -8, 0, 58)
+row.BackgroundTransparency = 1
+row.BorderSizePixel = 0
+row.LayoutOrder = order
+row.ZIndex = 51
+local lbl = Instance.new("TextLabel", row)
+lbl.Size = UDim2.new(1, -112, 0, 22)
+lbl.Position = UDim2.fromOffset(8, 9)
+lbl.BackgroundTransparency = 1
+lbl.Text = labelText
+lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+lbl.Font = Enum.Font.GothamBold
+lbl.TextSize = 13
+lbl.TextTruncate = Enum.TextTruncate.AtEnd
+lbl.TextXAlignment = Enum.TextXAlignment.Left
+lbl.ZIndex = 52
+local hint = Instance.new("TextLabel", row)
+hint.Size = UDim2.new(1, -112, 0, 14)
+hint.Position = UDim2.fromOffset(8, 32)
+hint.BackgroundTransparency = 1
+hint.Text = "ONE KEYBIND · PC OR CONTROLLER"
+hint.TextColor3 = Color3.fromRGB(150, 165, 190)
+hint.Font = Enum.Font.GothamMedium
+hint.TextSize = 9
+hint.TextXAlignment = Enum.TextXAlignment.Left
+hint.ZIndex = 52
+local function mkChip()
+local c = Instance.new("TextButton", row)
+c.Name = "KeybindChip"
+c.Size = UDim2.fromOffset(92, 34)
+c.Position = UDim2.new(1, -100, 0.5, -17)
+c.BackgroundTransparency = 1
+c.BorderSizePixel = 0
+c.Font = Enum.Font.GothamBold
+c.TextSize = 11
+c.TextTruncate = Enum.TextTruncate.AtEnd
+c.AutoButtonColor = false
+c.ZIndex = 55
+return c
+end
+local kbChip = mkChip()
+local function paint()
+local v = kbEntry.kb or kbEntry.gp
+kbChip.Text = v and pretty(v) or "—"
+kbChip.TextColor3 = v and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(130, 140, 160)
+end
+table.insert(refreshers, paint)
+paint()
+kbChip.MouseButton1Click:Connect(function() if active then stopListen(); return end startListen(kbEntry, kbChip) end)
+end
+local function tip(text)
+local f = Instance.new("Frame", scroll)
+f.Name = "KeybindTip"
+f.Size = UDim2.new(1, -8, 0, 40)
+f.BackgroundTransparency = 1
+f.LayoutOrder = n()
+f.ZIndex = 51
+local t = Instance.new("TextLabel", f)
+t.Size = UDim2.fromScale(1, 1)
+t.BackgroundTransparency = 1
+t.Text = text
+t.TextWrapped = true
+t.TextColor3 = Color3.fromRGB(190, 205, 225)
+t.Font = Enum.Font.GothamMedium
+t.TextSize = 10
+t.TextXAlignment = Enum.TextXAlignment.Left
+t.TextYAlignment = Enum.TextYAlignment.Top
+t.ZIndex = 52
+end
+local function actionBtn(text, xs, xo, onClick, parent)
+local b = Instance.new("TextButton", parent)
+b.Size = UDim2.new(0.5, -4, 1, 0)
+b.Position = UDim2.new(xs, xo, 0, 0)
+b.BackgroundColor3 = VestTheme.main
+b.BorderSizePixel = 0
+b.Text = text
+b.TextColor3 = VestTheme.ink
+b.Font = Enum.Font.GothamBold
+b.TextSize = 12
+b.AutoButtonColor = false
+b.ZIndex = 54
+corner(b, 16)
+b.MouseButton1Click:Connect(onClick)
+return b
+end
+pcall(function()
+if not KB then return end
+makeSection("MOVEMENT", n())
+makeKeybindRow("Carry Speed", KB.CarryToggle, "CarryToggle", n())
+makeKeybindRow("Lagger Mode", KB.LaggerMode, "LaggerMode", n())
+makeKeybindRow("TP Down", KB.TPFloor, "TPFloor", n())
+makeSection("COMBAT", n())
+makeKeybindRow("Auto Left", KB.AutoLeft, "AutoLeft", n())
+makeKeybindRow("Auto Right", KB.AutoRight, "AutoRight", n())
+makeKeybindRow("Auto Bat", KB.AutoBat, "AutoBat", n())
+makeKeybindRow("Bat Bypass", KB.BatV2, "BatV2", n())
+makeSection("ACTIONS", n())
+makeKeybindRow("Drop Brainrot", KB.DropBrainrot, "DropBrainrot", n())
+makeKeybindRow("Hide GUI", KB.GuiHide, "GuiHide", n())
+end)
+end
+local function loadSearch()
+clearScroll()
+contentTitle.Text = "SEARCH"
+makeSection("SEARCH FEATURES", 1)
+makeSection("TYPE ABOVE, THEN TAP A RESULT TO OPEN ITS TAB", 2)
+end
+_G._vestWrap = function(fn, order, rowOrder, filt)
+return function(...)
+local r = fn(...)
+pcall(function()
+local kids = {}
+for _, c in ipairs(scroll:GetChildren()) do if c:IsA("GuiObject") then table.insert(kids, c) end end
+table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+local groups = {{ title = "", items = {}, i = 0 }}
+local cur = groups[1]
+for _, c in ipairs(kids) do
+if c:IsA("TextLabel") then
+cur = { title = string.upper(c:GetAttribute("Orig") or c.Text or ""), items = { c }, i = #groups }
+table.insert(groups, cur)
+else
+table.insert(cur.items, c)
+end
+end
+local rank = {}
+for i, nm in ipairs(order) do rank[nm] = i end
+for _, g in ipairs(groups) do g.r = (g.title == "") and 0 or (rank[g.title] or (100 + g.i)) end
+table.sort(groups, function(a, b) if a.r ~= b.r then return a.r < b.r end return a.i < b.i end)
+if rowOrder then
+local rk = {}
+for i, nm in ipairs(rowOrder) do rk[string.lower(nm)] = i end
+for _, g in ipairs(groups) do
+if g.title ~= "" and #g.items > 2 then
+local head = table.remove(g.items, 1)
+local keyed = {}
+for idx, c in ipairs(g.items) do
+local lb = c:FindFirstChildWhichIsA("TextLabel")
+local t = lb and string.lower(lb.Text) or ""
+keyed[idx] = { c = c, r = rk[t] or (1000 + idx), i = idx }
+end
+table.sort(keyed, function(a, b) if a.r ~= b.r then return a.r < b.r end return a.i < b.i end)
+g.items = { head }
+for _, k in ipairs(keyed) do table.insert(g.items, k.c) end
+end
+end
+end
+if filt then
+for gi = #groups, 1, -1 do
+local g = groups[gi]
+local tt = g.title
+local drop = false
+if tt ~= "" then
+if filt.only and not filt.only[tt] then drop = true end
+if filt.except and filt.except[tt] then drop = true end
+end
+if drop then
+for _, c in ipairs(g.items) do c.Visible = false end
+table.remove(groups, gi)
+end
+end
+end
+local o = 0
+for _, g in ipairs(groups) do for _, c in ipairs(g.items) do o = o + 1; c.LayoutOrder = o end end
+end)
+return r
+end
+end
+local tabButtons = {}
+local tabs = {
+{"Performance", loadSpeed},
+{"Steal", function()
+local r = _G._vestWrap(loadCustom, {"AUTO GRAB", "STEAL PROGRESS"}, {"Auto Steal", "Auto Grab %", "Show Steal Progress", "Steal Bar Size"}, { only = { ["AUTO GRAB"] = true, ["STEAL PROGRESS"] = true } })()
+pcall(function() contentTitle.Text = "03 STEAL" end)
+return r
+end},
+{"Combat", function()
+local r = _G._vestWrap(loadCustom, {"MOVEMENT TOOLS", "DROP", "AUTOS", "BAT AIMBOTS", "COUNTERS", "ANTIS", "E01", "PERFORMANCE"}, {"Drop Brainrot", "Drop Mode", "Auto TP Down", "TP Down Height", "Bat Aimbot", "Bat Bypass", "Mirror TP Down", "Anti Bat", "Anti Die", "Bat Counter", "Medusa Counter", "Safe Mode", "Body Lock", "No Player Collision", "E01 Message", "Anti Lag / Optimizer", "FPS Boost"}, { except = { ["AUTO GRAB"] = true, ["STEAL PROGRESS"] = true } })()
+pcall(function() contentTitle.Text = "02 COMBAT" end)
+return r
+end},
+{"Visual", _G._vestWrap(loadVisual, {"AVATAR", "SWORDS / MEDS", "ANIMS", "FOV / ESP", "CAMERA"}, {"Avatar Trail", "Outfits", "Body Type", "Korblox", "Hats", "Headless", "Anim Pack", "Anim Speed", "ESP Players", "Show Tracer", "FOV", "Stretch Rez", "Potato Graphics", "No Cam Collision"})},
+{"Settings", _G._vestWrap(loadSettings, {"UI SETTINGS", "SAVE"}, {"Show Auto Grab GUI", "Starborn Font", "UI Scale", "Steal Bar Size", "Button Scale", "Show Mobile Buttons", "Edit Mobile Positions", "Lock UI"})},
+{"Keybinds", loadKeybinds},
+}
+do
+local TAB_TITLES = { Performance = "SPEED", Combat = "COMBAT", Steal = "STEAL", Visual = "TOOLS", Settings = "SYSTEM", Keybinds = "KEYBINDS" }
+local TAB_ORDER = { Performance = 1, Steal = 2, Combat = 3, Visual = 4, Settings = 5, Keybinds = 6 }
+_G._VestRetitle = function(name)
+contentTitle.Text = string.format("%02d %s", TAB_ORDER[name] or 1, TAB_TITLES[name] or string.upper(tostring(name)))
+end
+end
+_G._VantaBuildThemeRow = function()
+local list = _G._VantaThemeList or {}
+local row = Instance.new("Frame", scroll)
+row.Name = "VantaThemeRow"
+row.Size = UDim2.new(1, -8, 0, 98)
+row.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+row.BorderSizePixel = 0
+row.ZIndex = 51
+corner(row, 12)
+stroke(row, Color3.fromRGB(28, 28, 34), 1, 0):SetAttribute("KeepColor", true)
+local t = Instance.new("TextLabel", row)
+t.Size = UDim2.new(1, -24, 0, 20)
+t.Position = UDim2.fromOffset(12, 6)
+t.BackgroundTransparency = 1
+t.Text = "Banner / Theme"
+t.TextColor3 = Color3.fromRGB(255, 255, 255)
+t.Font = Enum.Font.GothamBold
+t.TextSize = 12
+t.TextXAlignment = Enum.TextXAlignment.Left
+t.ZIndex = 52
+local holder = Instance.new("Frame", row)
+holder.Size = UDim2.new(1, -24, 0, 60)
+holder.Position = UDim2.fromOffset(12, 32)
+holder.BackgroundTransparency = 1
+holder.ZIndex = 52
+local gl = Instance.new("UIGridLayout", holder)
+gl.CellSize = UDim2.fromOffset(28, 28)
+gl.CellPadding = UDim2.fromOffset(9, 9)
+gl.SortOrder = Enum.SortOrder.LayoutOrder
+local sw = {}
+local function paintSel()
+for name, b in pairs(sw) do
+local on = (VestTheme.name == name)
+local st = b:FindFirstChildOfClass("UIStroke")
+if st then st.Color = Color3.fromRGB(255, 255, 255); st.Thickness = on and 2.5 or 0; st.Transparency = on and 0 or 1 end
+end
+end
+for i, e in ipairs(list) do
+local b = Instance.new("TextButton", holder)
+b.Text = ""
+b.AutoButtonColor = false
+b.BackgroundColor3 = e.c
+b.BorderSizePixel = 0
+b.LayoutOrder = i
+b.ZIndex = 53
+Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+local st = Instance.new("UIStroke", b)
+st.Thickness = 0
+st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+st:SetAttribute("KeepColor", true)
+b.MouseButton1Click:Connect(function()
+pcall(function() VestTheme.set(e.name) end)
+pcall(paintSel)
+end)
+sw[e.name] = b
+end
+paintSel()
+return row
+end
+_G._VantaBuildBgRow = function()
+local row = Instance.new("Frame", scroll)
+row.Name = "VantaBgRow"
+row.Size = UDim2.new(1, -8, 0, 110)
+row.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+row.BorderSizePixel = 0
+row.ZIndex = 51
+corner(row, 12)
+stroke(row, Color3.fromRGB(28, 28, 34), 1, 0):SetAttribute("KeepColor", true)
+local t = Instance.new("TextLabel", row)
+t.Size = UDim2.new(1, -24, 0, 20)
+t.Position = UDim2.fromOffset(12, 6)
+t.BackgroundTransparency = 1
+t.Text = "Background Image"
+t.TextColor3 = Color3.fromRGB(255, 255, 255)
+t.Font = Enum.Font.GothamBold
+t.TextSize = 12
+t.TextXAlignment = Enum.TextXAlignment.Left
+t.ZIndex = 52
+local sf = Instance.new("ScrollingFrame", row)
+sf.Size = UDim2.new(1, -92, 0, 64)
+sf.Position = UDim2.fromOffset(46, 34)
+sf.BackgroundTransparency = 1
+sf.BorderSizePixel = 0
+sf.ScrollBarThickness = 0
+sf.ScrollingDirection = Enum.ScrollingDirection.X
+sf.AutomaticCanvasSize = Enum.AutomaticSize.X
+sf.CanvasSize = UDim2.new(0, 0, 0, 0)
+sf.ClipsDescendants = true
+sf.ZIndex = 52
+local ll = Instance.new("UIListLayout", sf)
+ll.FillDirection = Enum.FillDirection.Horizontal
+ll.Padding = UDim.new(0, 8)
+ll.SortOrder = Enum.SortOrder.LayoutOrder
+ll.VerticalAlignment = Enum.VerticalAlignment.Center
+local pd = Instance.new("UIPadding", sf)
+pd.PaddingLeft = UDim.new(0, 4)
+pd.PaddingRight = UDim.new(0, 4)
+local btns = {}
+local function paintSel()
+local cur = VestTheme.prefs.vantaBg or "off"
+for key, b in pairs(btns) do
+local on = key == cur
+local st = b:FindFirstChildOfClass("UIStroke")
+if st then st.Color = on and VestTheme.main or Color3.fromRGB(50, 52, 60); st.Thickness = on and 2 or 1 end
+local tk = b:FindFirstChild("Tick")
+if tk then tk.Visible = on; tk.TextColor3 = VestTheme.main end
+b.ImageTransparency = on and 0 or 0.35
+end
+end
+for i, e in ipairs(_G._VantaBgList) do
+local b = Instance.new("ImageButton", sf)
+b.Size = UDim2.fromOffset(56, 56)
+b.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+b.BorderSizePixel = 0
+b.AutoButtonColor = false
+b.Image = e.id ~= "" and ("rbxthumb://type=Asset&id=" .. e.id .. "&w=150&h=150") or ""
+b.ScaleType = Enum.ScaleType.Crop
+b.LayoutOrder = i
+b.ZIndex = 53
+corner(b, 10)
+stroke(b, Color3.fromRGB(50, 52, 60), 1, 0.4):SetAttribute("KeepColor", true)
+if e.id == "" then
+local nl = Instance.new("TextLabel", b)
+nl.Size = UDim2.fromScale(1, 1)
+nl.BackgroundTransparency = 1
+nl.Text = e.label
+nl.TextColor3 = Color3.fromRGB(200, 200, 205)
+nl.Font = Enum.Font.GothamBold
+nl.TextSize = 11
+nl.ZIndex = 54
+end
+local tk = Instance.new("TextLabel", b)
+tk.Name = "Tick"
+tk.Size = UDim2.fromOffset(16, 16)
+tk.Position = UDim2.new(1, -18, 0, 2)
+tk.BackgroundTransparency = 1
+tk.Text = utf8.char(10003)
+tk.Font = Enum.Font.GothamBlack
+tk.TextSize = 13
+tk.TextColor3 = VestTheme.main
+tk.Visible = false
+tk.ZIndex = 55
+b.MouseButton1Click:Connect(function()
+if _G._VantaApplyBg then _G._VantaApplyBg(e.key) end
+pcall(paintSel)
+end)
+btns[e.key] = b
+end
+for dir = -1, 1, 2 do
+local ab = Instance.new("TextButton", row)
+ab.Size = UDim2.fromOffset(30, 32)
+ab.Position = dir < 0 and UDim2.fromOffset(10, 50) or UDim2.new(1, -40, 0, 50)
+ab.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+ab.BorderSizePixel = 0
+ab.AutoButtonColor = false
+ab.Text = dir < 0 and "<" or ">"
+ab.TextColor3 = VestTheme.main
+ab.Font = Enum.Font.GothamBold
+ab.TextSize = 13
+ab.ZIndex = 53
+corner(ab, 8)
+stroke(ab, VestTheme.main, 1, 0.5):SetAttribute("KeepColor", true)
+ab.MouseButton1Click:Connect(function()
+local mx = math.max(0, sf.AbsoluteCanvasSize.X - sf.AbsoluteSize.X)
+local tx = math.clamp(sf.CanvasPosition.X + dir * 128, 0, mx)
+TS:Create(sf, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { CanvasPosition = Vector2.new(tx, 0) }):Play()
+end)
+end
+paintSel()
+return row
+end
+_G._VantaLoadAll = function()
+if not _G._VantaScrollHooked then
+_G._VantaScrollHooked = true
+_G._VantaScrollPos = Vector2.new(0, 0)
+scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+if not _G._VantaRebuilding then _G._VantaScrollPos = scroll.CanvasPosition end
+end)
+end
+local keepPos = _G._VantaScrollPos or Vector2.new(0, 0)
+_G._VantaRebuilding = true
+UI._noClear = false
+clearScroll()
+scroll.Position = UDim2.fromOffset(13, 84)
+scroll.Size = UDim2.new(1, -26, 1, -94)
+UI._noClear = true
+local pages = { loadSpeed, loadCustom, loadVisual, loadSettings, loadKeybinds }
+local items, idx = {}, 0
+for pi, fn in ipairs(pages) do
+local before = {}
+for _, c in ipairs(scroll:GetChildren()) do before[c] = true end
+pcall(fn)
+for _, c in ipairs(scroll:GetChildren()) do
+if not before[c] and c:IsA("GuiObject") then
+idx = idx + 1
+items[#items + 1] = { c = c, p = pi, o = c.LayoutOrder, i = idx }
+end
+end
+end
+UI._noClear = false
+table.sort(items, function(a, b)
+if a.p ~= b.p then return a.p < b.p end
+if a.o ~= b.o then return a.o < b.o end
+return a.i < b.i
+end)
+local groups, cur = {}, nil
+for _, it in ipairs(items) do
+local orig = it.c:IsA("TextLabel") and it.c:GetAttribute("Orig") or nil
+if orig then
+cur = { title = orig, items = { it.c }, n = #groups + 1 }
+groups[#groups + 1] = cur
+else
+if not cur then cur = { title = "", items = {}, n = #groups + 1 }; groups[#groups + 1] = cur end
+cur.items[#cur.items + 1] = it.c
+end
+end
+local ORDER = { "SPEEDS", "AUTO GRAB", "STEAL PROGRESS", "COUNTERS", "BAT AIMBOTS", "MOVEMENT TOOLS", "DROP", "AUTOS", "ANTIS", "E01", "PERFORMANCE",
+"PLAYER LABELS", "AVATAR", "CAMERA", "ANIMS", "SWORDS / MEDS", "FOV / ESP", "BANNER / THEME", "UI SETTINGS", "MOBILE BUTTONS", "SAVE",
+"MOVEMENT", "COMBAT", "ACTIONS" }
+local rank = {}
+for i, t in ipairs(ORDER) do rank[t] = i end
+local DROPPED = { ["MAIN UI BACKGROUND"] = true, ["BACKGROUND OPTIONS"] = true }
+local kept = {}
+for _, g in ipairs(groups) do
+if DROPPED[g.title] then
+for _, c in ipairs(g.items) do pcall(function() c:Destroy() end) end
+else
+g.rank = (g.title == "" and 0) or rank[g.title] or (100 + g.n)
+kept[#kept + 1] = g
+end
+end
+table.sort(kept, function(a, b)
+if a.rank ~= b.rank then return a.rank < b.rank end
+return a.n < b.n
+end)
+do
+local function lastHeader(name)
+local h
+for _, c in ipairs(scroll:GetChildren()) do
+if c:IsA("TextLabel") and c:GetAttribute("Orig") == name then h = c end
+end
+return h
+end
+-- mobile rows live in their own section
+local MOBILE_LABELS = { ["Mobile Btn Size"] = true, ["Edit Mobile Positions"] = true, ["Show Mobile Buttons"] = true }
+for gi, g in ipairs(kept) do
+if g.title == "UI SETTINGS" then
+local keep, moved = { g.items[1] }, {}
+for i = 2, #g.items do
+local c = g.items[i]
+local lb = c:FindFirstChildWhichIsA("TextLabel")
+if lb and MOBILE_LABELS[lb.Text] then moved[#moved + 1] = c else keep[#keep + 1] = c end
+end
+if #moved > 0 then
+g.items = keep
+makeSection("MOBILE BUTTONS", 0)
+local mh = lastHeader("MOBILE BUTTONS")
+if mh then
+table.insert(moved, 1, mh)
+table.insert(kept, gi + 1, { title = "MOBILE BUTTONS", items = moved, n = 0, rank = 0 })
+end
+end
+break
+end
+end
+-- banner / theme section: theme swatches + background images, placed right before Interface
+local okt, trow = pcall(_G._VantaBuildThemeRow)
+local okb, brow = pcall(_G._VantaBuildBgRow)
+makeSection("BANNER / THEME", 0)
+local head = lastHeader("BANNER / THEME")
+if head then
+local items = { head }
+if okt and trow then items[#items + 1] = trow end
+if okb and brow then items[#items + 1] = brow end
+local pos = #kept + 1
+for i, g in ipairs(kept) do
+if g.title == "UI SETTINGS" then pos = i; break end
+end
+table.insert(kept, pos, { title = "BANNER / THEME", items = items, n = 0, rank = 0 })
+end
+end
+local o = 0
+for _, g in ipairs(kept) do
+for _, c in ipairs(g.items) do o = o + 1; c.LayoutOrder = o end
+end
+pcall(function() scroll.CanvasPosition = keepPos end)
+task.spawn(function()
+task.wait(0.1)
+pcall(function() scroll.CanvasPosition = keepPos end)
+task.wait(0.1)
+_G._VantaRebuilding = false
+end)
+end
+local function selectTab(name, fn)
+_G._EvoraCurrentTab = name
+if _G._EvoraSearchReset then pcall(_G._EvoraSearchReset) end
+local searchBar = _G._EvoraSearchBox
+if searchBar then searchBar.Visible = false end
+scroll.Position = UDim2.fromOffset(13, 124)
+scroll.Size = UDim2.new(1, -26, 1, -134)
+for n, b in pairs(tabButtons) do
+local on = n == name
+b.BackgroundTransparency = 1
+local st = b:FindFirstChildOfClass("UIStroke")
+if st then st.Enabled = false end
+local tline = b:FindFirstChild("TabLine")
+if tline then tline.Visible = on; tline.BackgroundColor3 = VestTheme.main end
+local lb = b:FindFirstChild("Label")
+if lb then lb.TextColor3 = on and VestTheme.main or Color3.fromRGB(130, 135, 150) end
+end
+pcall(function()
+local pressed = tabButtons[name]
+if pressed then
+local sc = pressed:FindFirstChild("PopScale")
+if not sc then
+sc = Instance.new("UIScale", pressed)
+sc.Name = "PopScale"
+end
+sc.Scale = 0.88
+TS:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+local flash = Instance.new("Frame", pressed)
+flash.Name = "ClickFlash"
+flash.AnchorPoint = Vector2.new(0.5, 0.5)
+flash.Position = UDim2.fromScale(0.5, 0.5)
+flash.Size = UDim2.fromScale(0.35, 0.5)
+flash.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+flash.BackgroundTransparency = 0.25
+flash.BorderSizePixel = 0
+flash.ZIndex = 54
+corner(flash, 14)
+TS:Create(flash, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }):Play()
+game:GetService("Debris"):AddItem(flash, 0.45)
+end
+end)
+_G._VantaLoadAll()
+pcall(function() _G._VestRetitle(name) end)
+pcall(function()
+scrollPad.PaddingLeft = UDim.new(0, 30)
+TS:Create(scrollPad, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+{ PaddingLeft = UDim.new(0, 2) }):Play()
+end)
+end
+local tabRow = Instance.new("Frame", panel)
+tabRow.Name = "TabRow"
+tabRow.AnchorPoint = Vector2.new(0.5, 0)
+tabRow.Position = UDim2.new(0.5, 0, 0, 82)
+tabRow.Size = UDim2.new(1, -14, 0, 42)
+tabRow.BackgroundColor3 = Color3.fromRGB(6, 8, 14)
+tabRow.BackgroundTransparency = 1
+corner(tabRow, 20)
+-- tab row container outline removed (individual pill outlines instead)
+tabRow.ZIndex = 56
+tabRow.Visible = false
+local tabRowLayout = Instance.new("UIListLayout", tabRow)
+tabRowLayout.FillDirection = Enum.FillDirection.Horizontal
+tabRowLayout.Padding = UDim.new(0, 3)
+tabRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tabRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tabRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+local TAB_LABELS = {
+Performance = "SPEED",
+Combat = "MOVEMENT",
+Steal = "STEAL",
+Visual = "VISUAL",
+Settings = "SETTINGS",
+Keybinds = "KEYBINDS",
+}
+for i, tab in ipairs(tabs) do
+local name, fn = tab[1], tab[2]
+local on0 = (name == "Performance")
+local btn = Instance.new("TextButton", tabRow)
+-- Circular tab chips with white outline
+btn.Size = UDim2.new(1 / 6, -3, 0, 34)
+btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+btn.BackgroundTransparency = 1
+btn.BorderSizePixel = 0
+btn.Text = ""
+btn.AutoButtonColor = false
+btn.LayoutOrder = i
+btn.ZIndex = 54
+corner(btn, 11)
+local tabStroke = stroke(btn, Color3.fromRGB(240, 242, 248), on0 and 1.4 or 1.0, on0 and 0.05 or 0.18)
+tabStroke:SetAttribute("KeepColor", true)
+tabStroke.Enabled = false
+local tl = Instance.new("Frame", btn)
+tl.Name = "TabLine"
+tl.Size = UDim2.new(0, 30, 0, 2)
+tl.Position = UDim2.new(0.5, -15, 1, -2)
+tl.BackgroundColor3 = VestTheme.main
+tl.BorderSizePixel = 0
+tl.Visible = on0
+tl.ZIndex = 56
+local lb = Instance.new("TextLabel", btn)
+lb.Name = "Label"
+lb:SetAttribute("KeepColor", true)
+lb.Size = UDim2.new(1, -4, 1, -4)
+lb.Position = UDim2.fromOffset(2, 0)
+lb.BackgroundTransparency = 1
+lb.TextScaled = true
+lb.Text = TAB_LABELS[name] or name
+lb.TextColor3 = on0 and VestTheme.main or Color3.fromRGB(130, 135, 150)
+lb.Font = Enum.Font.GothamBold
+lb.TextSize = 11
+lb.TextWrapped = false
+lb.ZIndex = 55
+do
+local tc = Instance.new("UITextSizeConstraint", lb)
+tc.MaxTextSize = 11
+tc.MinTextSize = 7
+end
+tabButtons[name] = btn
+btn.MouseButton1Click:Connect(function() selectTab(name, fn) end)
+end
+do
+VestTheme.onChange(function()
+pcall(function()
+local cur = _G._EvoraCurrentTab or "Performance"
+for _, t in ipairs(tabs) do
+if t[1] == cur then selectTab(cur, t[2]) end
+end
+end)
+end)
+end
+do
+local box = Instance.new("TextBox", panel)
+box.Name = "SearchBox"
+box.Position = UDim2.fromOffset(13, 138)
+box.Size = UDim2.new(1, -26, 0, 34)
+box.Visible = false
+_G._EvoraSearchBox = box
+box.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+box.BackgroundTransparency = 0.06
+box.BorderSizePixel = 0
+box.ClearTextOnFocus = false
+box.Text = ""
+box.PlaceholderText = "Search features..."
+box.PlaceholderColor3 = Color3.fromRGB(235, 235, 240)
+box.TextColor3 = Color3.fromRGB(255, 255, 255)
+box.Font = Enum.Font.GothamMedium
+box.TextSize = 14
+box.TextScaled = false
+box.TextTruncate = Enum.TextTruncate.AtEnd
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.ZIndex = 56
+corner(box, 14)
+local _bst = stroke(box, VestTheme.main, 1.2, 0.55); _bst:SetAttribute("KeepColor", true)
+local boxPad = Instance.new("UIPadding", box)
+boxPad.PaddingLeft = UDim.new(0, 12)
+boxPad.PaddingRight = UDim.new(0, 12)
+local S = { index = nil, headers = {}, results = {}, silent = false, stamp = 0 }
+local function featureLabel(inst)
+if (inst:IsA("TextButton") or inst:IsA("TextLabel")) and (inst.Text or "") ~= "" then return tostring(inst.Text) end
+for _, d in ipairs(inst:GetDescendants()) do
+if d:IsA("TextLabel") and (d.Text or "") ~= "" then return tostring(d.Text) end
+end
+return "Feature"
+end
+local function rowText(inst)
+local parts = {}
+if (inst:IsA("TextLabel") or inst:IsA("TextButton")) and inst.Text ~= "" then
+table.insert(parts, inst.Text)
+end
+for _, d in ipairs(inst:GetDescendants()) do
+if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" then
+table.insert(parts, d.Text)
+end
+end
+return table.concat(parts, " "):lower()
+end
+local function destroyIndex()
+for _, h in ipairs(S.headers) do pcall(function() h:Destroy() end) end
+for _, r in ipairs(S.results) do pcall(function() r:Destroy() end) end
+S.headers = {}
+S.results = {}
+if S.index then
+for _, e in ipairs(S.index) do pcall(function() e.inst:Destroy() end) end
+end
+S.index = nil
+end
+local function buildIndex()
+destroyIndex()
+local idx = {}
+for _, tab in ipairs(tabs) do
+local tname, tfn = tab[1], tab[2]
+if tname ~= "Search" and pcall(tfn) then
+local kids = {}
+for _, c in ipairs(scroll:GetChildren()) do
+if c:IsA("GuiObject") then table.insert(kids, c) end
+end
+table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+local section = ""
+for _, c in ipairs(kids) do
+if c:IsA("TextLabel") then
+section = (c.Text or ""):lower()
+c:Destroy()
+else
+local txt = rowText(c)
+c.Parent = nil
+table.insert(idx, { inst = c, tab = tname, text = txt, label = featureLabel(c), section = section })
+end
+end
+end
+end
+S.index = idx
+end
+local function addHeader(text, order)
+local row = Instance.new("TextLabel", scroll)
+row.Size = UDim2.new(1, -8, 0, 22)
+row.BackgroundTransparency = 1
+row.Text = text
+row.TextColor3 = C.accent_br
+row.Font = Enum.Font.GothamBold
+row.TextSize = 11
+row.TextXAlignment = Enum.TextXAlignment.Left
+row.LayoutOrder = order
+row.ZIndex = 51
+table.insert(S.headers, row)
+end
+local function openSearchResult(tabName, featureName, sectionName)
+local targetTab
+for _, tab in ipairs(tabs) do
+if tab[1] == tabName then targetTab = tab; break end
+end
+if not targetTab then return end
+local wanted = tostring(featureName or ""):lower()
+local wantedSection = tostring(sectionName or ""):lower()
+selectTab(targetTab[1], targetTab[2])
+task.delay(0.15, function()
+local target, fallback, activeSection = nil, nil, ""
+local children = scroll:GetChildren()
+table.sort(children, function(a, b) return (a.LayoutOrder or 0) < (b.LayoutOrder or 0) end)
+for _, c in ipairs(children) do
+if c:IsA("TextLabel") then
+activeSection = tostring(c.Text or ""):lower()
+elseif c:IsA("GuiObject") then
+local text = rowText(c)
+if wanted ~= "" and text:find(wanted, 1, true) then
+fallback = fallback or c
+local sectionMatches = wantedSection == "" or activeSection == wantedSection or activeSection:find(wantedSection, 1, true)
+if sectionMatches then target = c; break end
+end
+end
+end
+target = target or fallback
+if target then
+local y = target.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 8
+pcall(function() TS:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.max(0, y)) }):Play() end)
+pcall(function()
+local keepT = target.BackgroundTransparency
+target.BackgroundTransparency = math.max(0, keepT - 0.35)
+TS:Create(target, TweenInfo.new(0.9), { BackgroundTransparency = keepT }):Play()
+end)
+pcall(function()
+local st = target:FindFirstChildOfClass("UIStroke")
+if st then local oldTransparency = st.Transparency; st.Transparency = 0.05; task.delay(0.8, function() if st.Parent then st.Transparency = oldTransparency end end) end
+end)
+end
+end)
+end
+local function render(query)
+for _, h in ipairs(S.headers) do pcall(function() h:Destroy() end) end
+for _, r in ipairs(S.results) do pcall(function() r:Destroy() end) end
+S.headers, S.results = {}, {}
+for _, e in ipairs(S.index) do
+if e.inst.Parent then e.inst.Parent = nil end
+end
+contentTitle.Text = "SEARCH RESULTS"
+local order, found, lastTab = 0, 0, nil
+for _, e in ipairs(S.index) do
+if e.text:find(query, 1, true) or e.section:find(query, 1, true) then
+if e.tab ~= lastTab then
+lastTab = e.tab
+order = order + 1
+addHeader(e.tab:upper(), order)
+end
+order = order + 1
+found = found + 1
+local card = Instance.new("TextButton", scroll)
+card.Name = "SearchResult"
+card.Size = UDim2.new(1, -8, 0, 52)
+card.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+card.BackgroundTransparency = 0.08
+card.BorderSizePixel = 0
+card.Text = ""
+card.AutoButtonColor = false
+card.LayoutOrder = order
+card.ZIndex = 51
+corner(card, 14)
+local _cst = stroke(card, VestTheme.main, 1, 0.5); _cst:SetAttribute("KeepColor", true)
+local title = Instance.new("TextLabel", card)
+title.BackgroundTransparency = 1
+title.Position = UDim2.fromOffset(12, 5)
+title.Size = UDim2.new(1, -24, 0, 23)
+title.Text = e.label
+ title.TextColor3 = Color3.fromRGB(245, 245, 248)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTruncate = Enum.TextTruncate.AtEnd
+title.ZIndex = 52
+local location = Instance.new("TextLabel", card)
+location.BackgroundTransparency = 1
+location.Position = UDim2.fromOffset(12, 31)
+location.Size = UDim2.new(1, -24, 0, 18)
+location.Text = e.tab:upper() .. (e.section ~= "" and ("  ›  " .. e.section:upper()) or "")
+location.TextColor3 = VestTheme.main
+location.Font = Enum.Font.GothamMedium
+location.TextSize = 11
+location.TextXAlignment = Enum.TextXAlignment.Left
+location.TextTruncate = Enum.TextTruncate.AtEnd
+location.ZIndex = 52
+table.insert(S.results, card)
+local targetTabName, targetLabel, targetSection = e.tab, e.label, e.section
+card.MouseButton1Click:Connect(function()
+openSearchResult(targetTabName, targetLabel, targetSection)
+end)
+end
+end
+if found == 0 then
+addHeader("NO RESULTS FOUND", 1)
+end
+scroll.CanvasPosition = Vector2.zero
+end
+_G._EvoraSearchReset = function()
+S.silent = true
+destroyIndex()
+if box.Text ~= "" then box.Text = "" end
+task.defer(function() S.silent = false end)
+end
+box:GetPropertyChangedSignal("Text"):Connect(function()
+if S.silent then return end
+S.stamp = S.stamp + 1
+local mine = S.stamp
+task.delay(0.15, function()
+if mine ~= S.stamp then return end
+local q = (box.Text or ""):match("^%s*(.-)%s*$")
+if q == "" then
+if S.index then
+local name = _G._EvoraCurrentTab or "Performance"
+for _, tab in ipairs(tabs) do
+if tab[1] == name then selectTab(name, tab[2]); break end
+end
+end
+return
+end
+if not S.index then
+local ok = pcall(buildIndex)
+if not ok or not S.index then return end
+end
+render(q:lower())
+end)
+end)
+end
+local panelBusy = false
+local function closePanel()
+if panelBusy or not panel.Visible then return end
+panelBusy = true
+local target = panelScale.Scale
+local t = TS:Create(panelScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = target * 0.4})
+t:Play()
+t.Completed:Connect(function()
+panel.Visible = false
+panelScale.Scale = target
+if _G._SurfGuisOption ~= "Option 2" then bubble.Visible = true end
+panelBusy = false
+end)
+end
+local function openPanel()
+if _G._SurfGuisOption == "Option 2" or panelBusy or panel.Visible then return end
+panelBusy = true
+bubble.Visible = false
+local target = panelScale.Scale
+panelScale.Scale = target * 0.5
+panel.Visible = true
+local t = TS:Create(panelScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = target})
+t:Play()
+t.Completed:Wait()
+panelScale.Scale = target
+panelBusy = false
+end
+closeBtn.MouseButton1Click:Connect(closePanel)
+do
+local moved, dragging, dStart, sPos = false, false, nil, nil
+bubbleToggle.InputBegan:Connect(function(i)
+if UI.lockWholeUI then return end
+if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+dragging = true; moved = false; dStart = i.Position; sPos = bubble.Position
+end
+end)
+UIS.InputChanged:Connect(function(i)
+if not dragging then return end
+if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+local d = i.Position - dStart
+if math.abs(d.X) > 6 or math.abs(d.Y) > 6 then moved = true end
+if moved then bubble.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end
+end
+end)
+UIS.InputEnded:Connect(function(i)
+if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+if dragging and moved then
+task.defer(function() pcall(function() if type(saveAllSettings) == "function" then saveAllSettings() end end) end)
+end
+dragging = false
+end
+end)
+bubbleToggle.Activated:Connect(function()
+if moved then moved = false; return end
+openPanel()
+end)
+end
+_G._EvoraToggleUI = function()
+if panel.Visible then
+panel.Visible = false
+bubble.Visible = true
+else
+panel.Visible = true
+bubble.Visible = false
+end
+panelBusy = false
+end
+pcall(function()
+if loadAllSettings then loadAllSettings() end
+end)
+pcall(function()
+if _G._VynxSetSpeedTags then _G._VynxSetSpeedTags(_G._VynxSpeedTags == true) end
+end)
+do
+local vds = 1
+pcall(function()
+local cam = workspace.CurrentCamera
+local vs = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+if UIS.TouchEnabled and not UIS.KeyboardEnabled then
+vds = (math.min(vs.X, vs.Y) >= 700 or math.max(vs.X, vs.Y) >= 1100) and 0.7 or 0.8
+end
+end)
+_G._VantaDeviceScale = vds
+end
+UI.scale = 1
+_G._EvoraUIScale = 1
+panelScale.Scale = _G._VantaDeviceScale or 1
+UI.showStealBar = (_G._EvoraUIShowStealBar ~= false)
+-- Keep steal bar hidden until its own pop-in sequence
+if stealBar then stealBar.Visible = false end
+pcall(function()
+if espEnabled then toggleESP(true) end
+if espTracersEnabled then toggleESPTracers(true) end
+end)
+UI.mobileEdit = _G._EvoraMobileEdit == true
+UI.mobileLock = false
+UI.lockWholeUI = _G._EvoraLockWholeUI == true
+if _G._VantaRefreshLock then pcall(_G._VantaRefreshLock) end
+do local sv = tonumber(_G._EvoraMobileSize); UI.mobileSize = (sv and sv ~= 1) and sv or 1.2 end
+UI.mobileShape = "rounded"; _G._EvoraMobileShape = "rounded"
+UI.stealBarSize = tonumber(_G._EvoraStealBarSize) or UI.stealBarSize or 1
+applyMobileSize()
+applyMobileStyle()
+applyMobileShape()
+applyStealBarSize()
+pcall(function() applyMobileButtonsBackground(_G._EvoraMobileBtnBackground == true) end)
+pcall(function() applyAutoGrabBackground(_G._EvoraAutoGrabBackground == true) end)
+if _G._EvoraApplyStealStyle then pcall(_G._EvoraApplyStealStyle, true) end
+if _G._SurfApplyMobileVis then _G._SurfApplyMobileVis() end
+pcall(function()
+local idx = math.clamp(tonumber(backgroundIndex) or 1, 1, math.max(1, #(BACKGROUND_IMAGES or {})))
+if applyBackground then applyBackground(idx) end
+end)
+pcall(function()
+if _G._SurfSyncBanner then _G._SurfSyncBanner() end
+end)
+-- Sequenced pop-up: Mobile buttons → Auto Grab bar → (GUI stays closed)
+pcall(function()
+gui.Enabled = true
+-- 1) Start with main panel CLOSED + bubble visible
+panel.Visible = false
+bubble.Visible = true
+-- Hide mobile buttons first so we can animate them in
+for _, e in pairs(mobileButtons) do
+if e and e.holder then
+e.holder.Visible = false
+local sc = e.holder:FindFirstChild("MobileButtonScale")
+if sc then sc.Scale = 0.3 end
+end
+end
+if stealBar then stealBar.Visible = false end
+if stealBarScale then stealBarScale.Scale = 0.35 end
+
+-- 2) Mobile buttons pop in first
+task.delay(0.12, function()
+for _, e in pairs(mobileButtons) do
+if e and e.holder then
+local sc = e.holder:FindFirstChild("MobileButtonScale")
+local target = math.clamp(tonumber(UI.mobileSize) or 1.2, 0.5, 2.5) * (_G._VantaDeviceScale or 1)
+e.holder.Visible = true
+if sc then
+sc.Scale = 0.3
+TS:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = target}):Play()
+end
+end
+end
+if _G._SurfApplyMobileVis then pcall(_G._SurfApplyMobileVis) end
+end)
+
+-- 3) Auto Grab / steal bar pops in after mobile buttons
+task.delay(0.48, function()
+if not stealBar then return end
+local showBar = (UI.showStealBar ~= false) and (_G._EvoraUIShowStealBar ~= false)
+if not showBar then return end
+stealBar.Visible = true
+if stealBarScale then
+stealBarScale.Scale = 0.35
+local target = math.clamp(tonumber(UI.stealBarSize) or 1, 0.5, 2.5)
+TS:Create(stealBarScale, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = target}):Play()
+end
+end)
+end)
+pcall(function()
+if mobileButtons.autoLeft then paintBtn(mobileButtons.autoLeft, autoLeftEnabled == true) end
+if mobileButtons.autoRight then paintBtn(mobileButtons.autoRight, autoRightEnabled == true) end
+if mobileButtons.autoBat then paintBtn(mobileButtons.autoBat, autoBatEnabled == true) end
+if mobileButtons.carry then paintBtn(mobileButtons.carry, speedMode == true) end
+if mobileButtons.lag1 then paintBtn(mobileButtons.lag1, laggerToggled == true) end
+if mobileButtons.lag2 then paintBtn(mobileButtons.lag2, laggerCarryToggled == true) end
+if mobileButtons.batV2 then paintBtn(mobileButtons.batV2, autoBatV2Enabled == true) end
+end)
+_G._EvoraCurrentTab = "Performance"
+_G._VantaLoadAll()
+pcall(function() _G._VestRetitle("Performance") end)
+pcall(function()
+-- The main menu always starts at the top-right; it can still be dragged afterward.
+local sp = _G._EvoraSavedStealBarPos
+if sp and stealBar and tonumber(sp.YScale) == 1 then
+stealBar.Position = UDim2.new(
+tonumber(sp.XScale) or 0.5,
+tonumber(sp.XOffset) or 0,
+tonumber(sp.YScale) or 1,
+tonumber(sp.YOffset) or -22
+)
+end
+end)
+task.spawn(function()
+while gui and gui.Parent do
+task.wait(8)
+pcall(function() if saveAllSettings then saveAllSettings() end end)
+end
+end)
+-- Keep GUI closed on first load (bubble only). Mobile + AutoGrab already sequenced above.
+panel.Visible = false
+bubble.Visible = true
+gui.Enabled = true
+_G._EvoraUIv3Loaded = true
+pcall(function()
+if _G._EvoraRefreshMainBackground then _G._EvoraRefreshMainBackground() end
+if _G._EvoraPanelBanner then
+_G._EvoraPanelBanner.Image = VEST_LOGO_IMG
+_G._EvoraPanelBanner.Size = UDim2.fromOffset(70, 70)
+_G._EvoraPanelBanner.Position = UDim2.fromOffset(8, 4)
+end
+end)
+print("[Vest] READY — SurfHub UI + Surf logics")
+-- ===== SURF CLEAN PANEL DISABLED (2nd GUI removed) =====
+_G._SurfGuisOption = "Option 1"
+print("[Vest] Clean panel / Option 2 GUI removed")
+-- ===== end SURF CLEAN PANEL =====
+pcall(function()
+CONFIG.AUTO_STEAL_ENABLED = true
+if Steal then Steal.AutoStealEnabled = true end
+if startAutoSteal then startAutoSteal() end
+local showBar = (_G._EvoraUIShowStealBar ~= false)
+UI.showStealBar = showBar
+-- Don't force stealBar visible here — sequenced pop-in handles it
+progressFill = stealFill
+progressPct = stealPctLbl
+end)
+task.spawn(function()
+while gui and gui.Parent do
+task.wait(1.5)
+pcall(function()
+if not CONFIG.AUTO_STEAL_ENABLED then
+CONFIG.AUTO_STEAL_ENABLED = true
+end
+if Steal then Steal.AutoStealEnabled = true end
+if startAutoSteal then startAutoSteal() end
+if stealBar then
+stealBar.Visible = (UI.showStealBar ~= false) and (_G._EvoraUIShowStealBar ~= false)
+end
+end)
+end
+end)
+end
+task.spawn(function()
+task.wait(0.05)
+for try = 1, 8 do
+if _G._EvoraUIv3Loaded then break end
+local ok, err = pcall(bootUI)
+if ok and _G._EvoraUIv3Loaded then
+print("[Vest] UI boot success on try", try)
+break
+end
+warn("[Vest] UI try "..tostring(try)..": "..tostring(err))
+pcall(function()
+local lp = game:GetService("Players").LocalPlayer
+for _, parent in ipairs({game:GetService("CoreGui"), lp and lp:FindFirstChild("PlayerGui")}) do
+if parent then
+local g = parent:FindFirstChild("EvoraUIv3")
+if g then
+g.Enabled = true
+local p = g:FindFirstChild("Panel")
+if p then p.Visible = false end -- keep GUI closed on first load
+local b = g:FindFirstChild("Bubble") or g:FindFirstChildWhichIsA("TextButton")
+-- leave bubble / mobile visibility to the sequenced boot
+local mb = g:FindFirstChild("MobileButtons")
+if mb then
+for _, h in ipairs(mb:GetChildren()) do
+if h:IsA("GuiObject") then h.Visible = true end
+end
+end
+_G._EvoraUIv3Loaded = true
+end
+end
+end
+end)
+if _G._EvoraUIv3Loaded then break end
+task.wait(0.12)
+end
+end)
+task.spawn(function()
+task.wait(0.25)
+for _ = 1, 3 do
+pcall(function()
+if CONFIG then CONFIG.AUTO_STEAL_ENABLED = true end
+if Steal then Steal.AutoStealEnabled = true end
+if type(startAutoSteal) == "function" then startAutoSteal() end
+end)
+task.wait(1)
+end
+end)
+;(function()
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local baseOn, brainOn = false, false
+local baseOriginal = setmetatable({}, { __mode = "k" })
+local brainOriginal = setmetatable({}, { __mode = "k" })
+local baseConn, brainConn = nil, nil
+local baseTargets = {
+Base = true, PlotSign = true, FriendPanel = true, Cash = true,
+Laser = true, Decorations = true, Skin = true, Unlock = true, Purchases = true,
+}
+local animalNames = {}
+local function belongsBase(d)
+local p = d
+while p and p ~= workspace do
+if baseTargets[p.Name] then return true end
+p = p.Parent
+end
+return false
+end
+local function loadAnimalNames()
+table.clear(animalNames)
+pcall(function()
+local datas = RS:FindFirstChild("Datas")
+local mod = datas and datas:FindFirstChild("Animals")
+if mod then
+local t = require(mod)
+if type(t) == "table" then
+for name in pairs(t) do animalNames[tostring(name)] = true end
+end
+end
+end)
+end
+local function isAnimalVisual(d)
+local p = d
+while p and p ~= workspace do
+if animalNames[p.Name] then return true end
+p = p.Parent
+end
+return false
+end
+local function isCharacterPart(d)
+for _, plr in ipairs(Players:GetPlayers()) do
+local ch = plr.Character
+if ch and d:IsDescendantOf(ch) then return true end
+end
+return false
+end
+local function baseApply(d)
+if not d or isCharacterPart(d) then return end
+if not belongsBase(d) then return end
+pcall(function()
+if d:IsA("BasePart") then
+if baseOriginal[d] == nil then baseOriginal[d] = d.LocalTransparencyModifier end
+d.LocalTransparencyModifier = 0.65
+elseif d:IsA("Decal") or d:IsA("Texture") then
+if baseOriginal[d] == nil then baseOriginal[d] = d.Transparency end
+d.Transparency = 0.7
+end
+end)
+end
+local function brainApply(d)
+if not d or isCharacterPart(d) then return end
+if not isAnimalVisual(d) then return end
+pcall(function()
+if d:IsA("BasePart") then
+if brainOriginal[d] == nil then brainOriginal[d] = d.LocalTransparencyModifier end
+d.LocalTransparencyModifier = 0.55
+elseif d:IsA("Decal") or d:IsA("Texture") then
+if brainOriginal[d] == nil then brainOriginal[d] = d.Transparency end
+d.Transparency = 0.6
+end
+end)
+end
+local function setBase(on)
+baseOn = on == true
+if baseConn then pcall(function() baseConn:Disconnect() end); baseConn = nil end
+if baseOn then
+for _, d in ipairs(workspace:GetDescendants()) do baseApply(d) end
+baseConn = workspace.DescendantAdded:Connect(function(d)
+task.defer(function() if baseOn then baseApply(d) end end)
+end)
+else
+for d, v in pairs(baseOriginal) do
+if d and d.Parent then
+pcall(function()
+if d:IsA("BasePart") then d.LocalTransparencyModifier = v else d.Transparency = v end
+end)
+end
+end
+baseOriginal = setmetatable({}, { __mode = "k" })
+end
+end
+local function setBrain(on)
+brainOn = on == true
+if brainConn then pcall(function() brainConn:Disconnect() end); brainConn = nil end
+if brainOn then
+loadAnimalNames()
+for _, d in ipairs(workspace:GetDescendants()) do brainApply(d) end
+brainConn = workspace.DescendantAdded:Connect(function(d)
+task.defer(function() if brainOn then brainApply(d) end end)
+end)
+else
+for d, v in pairs(brainOriginal) do
+if d and d.Parent then
+pcall(function()
+if d:IsA("BasePart") then d.LocalTransparencyModifier = v else d.Transparency = v end
+end)
+end
+end
+brainOriginal = setmetatable({}, { __mode = "k" })
+end
+end
+_G.__SurfSetBaseXRay = setBase
+_G.__SurfSetBrainrotXRay = setBrain
+pcall(loadAnimalNames)
+end)()
+;(function()
+do
+local _Players = game:GetService("Players")
+local _RunService = game:GetService("RunService")
+local _LP = _Players.LocalPlayer
+local CT_ITEMS = {
+{ key = "Bat", match = function(n) n = n:lower() return n:find("bat") ~= nil or n:find("slap") ~= nil end },
+{ key = "Medusa", match = function(n) return n:lower():find("medusa") ~= nil end },
+}
+local function ctMatchItem(inst)
+if not (inst:IsA("Tool") or inst:IsA("Model") or inst:IsA("Accessory") or inst:IsA("BasePart")) then
+return nil
+end
+for _, item in ipairs(CT_ITEMS) do
+if item.match(inst.Name) then return item end
+end
+return nil
+end
+local function isReplicaStuff(d)
+if d.Name == "LocalReplica" then return true end
+return d:FindFirstAncestor("LocalReplica") ~= nil
+end
+local CT_Trans = {}
+do
+local PRIORITY = { "custom", "rainbow", "transparent" }
+local baseline = setmetatable({}, { __mode = "k" })
+local claims = setmetatable({}, { __mode = "k" })
+local guards = setmetatable({}, { __mode = "k" })
+function CT_Trans.getBaseline(part)
+local b = baseline[part]
+if b ~= nil then return b end
+local ok, val = pcall(function() return part.Transparency end)
+if not ok then return nil end
+baseline[part] = val
+return val
+end
+local function wantedValue(part)
+local c = claims[part]
+if not c then return nil end
+for _, who in ipairs(PRIORITY) do
+if c[who] ~= nil then return c[who] end
+end
+return nil
+end
+local function setIfDifferent(part, v)
+local ok, cur = pcall(function() return part.Transparency end)
+if ok and cur ~= nil and math.abs(cur - v) <= 0.001 then return end
+pcall(function() part.Transparency = v end)
+end
+local function resolve(part)
+local v = wantedValue(part)
+if v ~= nil then
+setIfDifferent(part, v)
+return
+end
+local b = baseline[part]
+if b ~= nil then setIfDifferent(part, b) end
+end
+local function armGuard(part)
+if guards[part] then return end
+local ok, conn = pcall(function()
+return part:GetPropertyChangedSignal("Transparency"):Connect(function()
+local v = wantedValue(part)
+if v == nil then return end
+local ok2, cur = pcall(function() return part.Transparency end)
+if ok2 and cur ~= nil and math.abs(cur - v) > 0.001 then
+pcall(function() part.Transparency = v end)
+end
+end)
+end)
+if ok and conn then guards[part] = conn end
+end
+local function disarmGuard(part)
+local conn = guards[part]
+if conn then
+pcall(function() conn:Disconnect() end)
+guards[part] = nil
+end
+end
+function CT_Trans.claim(part, who, value)
+if not part then return end
+if CT_Trans.getBaseline(part) == nil then return end
+local c = claims[part]
+if not c then c = {}; claims[part] = c end
+c[who] = value
+armGuard(part)
+resolve(part)
+end
+function CT_Trans.release(part, who)
+if not part then return end
+local c = claims[part]
+if not c then return end
+c[who] = nil
+if next(c) == nil then
+claims[part] = nil
+disarmGuard(part)
+end
+if part.Parent then resolve(part) end
+end
+end
+local CT_JANITORS = {}
+task.spawn(function()
+while true do
+task.wait(10)
+for _, fn in ipairs(CT_JANITORS) do pcall(fn) end
+end
+end)
+local ASSETS = {
+DiamondSword = {
+cat = "Bat", label = "Diamond Sword",
+mesh = "rbxassetid://8827558932", tex = "rbxassetid://8827558969",
+scale = Vector3.new(0.2, 0.2, 0.2),
+c0 = CFrame.new(-0.05, -0.1, -0.12) * CFrame.Angles(math.rad(90), math.rad(180), 300),
+view = 4.9,
+},
+Katana = {
+cat = "Bat", label = "Katana",
+mesh = "rbxassetid://13528902482", tex = "rbxassetid://13528902373",
+scale = Vector3.new(1.4, 1.4, 1.4),
+c0 = CFrame.new(0, 0.6, 0) * CFrame.Angles(math.rad(270), math.rad(180), math.rad(180)),
+view = 6.6,
+},
+EpicRedness = {
+cat = "Bat", label = "Sword of the Epicredness",
+mesh = "rbxassetid://409664704",
+tex  = "rbxassetid://409665021",
+scale = Vector3.new(3.3, 3.3, 3.3),
+c0 = CFrame.new(0, 0.85, 0) * CFrame.Angles(math.rad(270), math.rad(180), math.rad(180)),
+view = 7.5,
+},
+GiantBlade = {
+cat = "Bat", label = "Giant Blade",
+mesh = "rbxassetid://96630166",
+tex  = "rbxassetid://96630323",
+scale = Vector3.new(0.7, 0.7, 0.7),
+c0 = CFrame.new(0, 0.85, 0) * CFrame.Angles(math.rad(180), math.rad(180), math.rad(180)),
+view = 8.0,
+},
+BluesteelClaw = {
+cat = "Bat", label = "Bluesteel Claw",
+mesh = "rbxassetid://10681506",
+tex  = "rbxassetid://10681501",
+scale = Vector3.new(0.9, 0.9, 0.9),
+c0 = CFrame.new(-0.05, -0.1, -0.12) * CFrame.Angles(math.rad(90), math.rad(180), 300),
+view = 5.0,
+},
+FireExtinguisher = {
+cat = "Medusa", label = "Fire Extinguisher",
+mesh = "rbxassetid://27787143",
+tex  = "rbxassetid://27787168",
+scale = Vector3.new(1, 1, 1),
+c0 = CFrame.new(0, 0.6, -0.4) * CFrame.Angles(math.rad(330), 0, 0),
+view = 4.5,
+},
+FierySun = {
+cat = "Medusa", label = "The Fiery Sun",
+mesh = "rbxassetid://82953265",
+tex  = "rbxassetid://82953279",
+scale = Vector3.new(1, 1, 1),
+c0 = CFrame.new(0, 0.6, -0.4) * CFrame.Angles(math.rad(330), 0, 0),
+view = 4.2,
+},
+FakeC4 = {
+cat = "Medusa", label = "Fake C4",
+mesh = "rbxassetid://104516854",
+tex  = "rbxassetid://104516981",
+scale = Vector3.new(1, 1, 1),
+c0 = CFrame.new(0, 0.6, -0.4) * CFrame.Angles(math.rad(330), 0, 0),
+view = 4.2,
+},
+FuseBomb = {
+cat = "Medusa", label = "Fuse Bomb",
+mesh = "rbxassetid://11563093",
+tex  = "rbxassetid://11563076",
+scale = Vector3.new(0.8, 0.8, 0.8),
+c0 = CFrame.new(0, 0.6, -0.4) * CFrame.Angles(math.rad(330), 0, 0),
+view = 4.2,
+},
+Skull = {
+cat = "Medusa", label = "Skull",
+mesh = "rbxassetid://2050312704", tex = "rbxassetid://2050313393",
+scale = Vector3.new(1, 1, 1),
+c0 = CFrame.new(0, 0.65, -0.4) * CFrame.Angles(math.rad(330), 0, 0),
+view = 4.2,
+},
+GoldenDesertEagle = {
+cat = "Medusa", label = "Golden Desert Eagle",
+mesh = "rbxassetid://430251413", tex = "rbxassetid://435840335",
+scale = Vector3.new(0.01, 0.01, 0.01),
+c0 = CFrame.new(0, 0, -0.8) * CFrame.Angles(math.rad(330), math.rad(180), 0),
+view = 3.0,
+},
+}
+_G.VXEZEDUELSCustomToolAssets = ASSETS
+_G.VXEZEDUELSCustomToolSkins = _G.VXEZEDUELSCustomToolSkins
+or { Bat = "DiamondSword", Medusa = "GoldenDesertEagle" }
+local function skinFor(cat)
+local key = _G.VXEZEDUELSCustomToolSkins[cat]
+if key and ASSETS[key] and ASSETS[key].cat == cat then return key end
+return (cat == "Bat") and "DiamondSword" or "GoldenDesertEagle"
+end
+local enabled = false
+local tracked = setmetatable({}, { __mode = "k" })
+local watchers = setmetatable({}, { __mode = "k" })
+local pendingHandle = setmetatable({}, { __mode = "k" })
+local teardown
+local function buildReplica(handle, mode)
+local existing = handle:FindFirstChild("LocalReplica")
+if existing then existing:Destroy() end
+local data = ASSETS[mode] or ASSETS.DiamondSword
+local m = Instance.new("Model")
+m.Name = "LocalReplica"
+local p = Instance.new("Part")
+p.Name = "MainPart"
+p.CanCollide = false
+p.CanQuery = false
+p.CanTouch = false
+p.Massless = true
+p.Size = Vector3.new(1, 1, 1)
+p.Transparency = 0
+p.Anchored = false
+p.Parent = m
+local mesh = Instance.new("SpecialMesh")
+mesh.MeshType = Enum.MeshType.FileMesh
+mesh.MeshId = data.mesh
+mesh.TextureId = data.tex
+mesh.Scale = data.scale
+mesh.Parent = p
+local w = Instance.new("Motor6D")
+w.Part0 = handle
+w.Part1 = p
+w.C0 = data.c0
+w.Parent = p
+m.Parent = handle
+return m
+end
+local function hideNode(entry, d)
+if isReplicaStuff(d) then return end
+if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then
+entry.hidden[d] = true
+CT_Trans.claim(d, "custom", 1)
+end
+end
+local function setupTool(tool)
+if tracked[tool] then return end
+local handle = tool:FindFirstChild("Handle")
+if not handle then
+if pendingHandle[tool] then return end
+local c
+c = tool.ChildAdded:Connect(function(child)
+if child.Name == "Handle" then
+pcall(function() c:Disconnect() end)
+pendingHandle[tool] = nil
+if enabled then setupTool(tool) end
+end
+end)
+pendingHandle[tool] = c
+return
+end
+local entry = { hidden = {}, conns = {} }
+tracked[tool] = entry
+for _, d in ipairs(tool:GetDescendants()) do hideNode(entry, d) end
+local item = ctMatchItem(tool)
+local mode = skinFor((item and item.key == "Bat") and "Bat" or "Medusa")
+entry.cat = (item and item.key == "Bat") and "Bat" or "Medusa"
+buildReplica(handle, mode)
+table.insert(entry.conns, tool.DescendantAdded:Connect(function(d)
+task.defer(function()
+if tracked[tool] then hideNode(entry, d) end
+end)
+end))
+table.insert(entry.conns, tool.AncestryChanged:Connect(function(_, parent)
+if not parent then teardown(tool, false) end
+end))
+end
+function teardown(tool, doRestore)
+local entry = tracked[tool]
+if not entry then return end
+for _, conn in ipairs(entry.conns) do pcall(function() conn:Disconnect() end) end
+local handle = tool:FindFirstChild("Handle")
+if handle then
+local rep = handle:FindFirstChild("LocalReplica")
+if rep then pcall(function() rep:Destroy() end) end
+end
+for obj in pairs(entry.hidden) do
+CT_Trans.release(obj, "custom")
+end
+entry.hidden = {}
+tracked[tool] = nil
+end
+local function tryRegister(inst)
+if not enabled then return end
+if inst:IsA("Tool") and ctMatchItem(inst) then
+setupTool(inst)
+end
+end
+local function unwatch(container)
+local conns = watchers[container]
+if not conns then return end
+for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+watchers[container] = nil
+end
+local function watch(container)
+if not container or watchers[container] then return end
+watchers[container] = { container.ChildAdded:Connect(tryRegister) }
+for _, child in ipairs(container:GetChildren()) do tryRegister(child) end
+end
+local function watchAll()
+watch(_LP:FindFirstChildOfClass("Backpack"))
+watch(_LP.Character)
+end
+_LP.ChildAdded:Connect(function(child)
+if enabled and child:IsA("Backpack") then watch(child) end
+end)
+_LP.CharacterAdded:Connect(function(char)
+for tool in pairs(tracked) do teardown(tool, false) end
+for _, c in pairs(pendingHandle) do pcall(function() c:Disconnect() end) end
+table.clear(pendingHandle)
+for container in pairs(watchers) do unwatch(container) end
+if not enabled then return end
+watch(char)
+task.defer(function()
+if enabled then watchAll() end
+end)
+end)
+table.insert(CT_JANITORS, function()
+for tool in pairs(tracked) do
+if not tool.Parent then teardown(tool, false) end
+end
+for tool, c in pairs(pendingHandle) do
+if not tool.Parent then
+pcall(function() c:Disconnect() end)
+pendingHandle[tool] = nil
+end
+end
+for container in pairs(watchers) do
+if not container.Parent then unwatch(container) end
+end
+end)
+local function rebuildIfNeeded(tool, entry, deep)
+local handle = tool:FindFirstChild("Handle")
+if not handle then return end
+local rep = handle:FindFirstChild("LocalReplica")
+local mainPart = rep and rep:FindFirstChild("MainPart")
+local motor = mainPart and mainPart:FindFirstChildOfClass("Motor6D")
+local broken = (not rep) or (not mainPart) or (not motor) or motor.Part0 ~= handle
+if broken then
+local item = ctMatchItem(tool)
+buildReplica(handle, skinFor((item and item.key == "Bat") and "Bat" or "Medusa"))
+end
+if broken or deep then
+for _, d in ipairs(tool:GetDescendants()) do hideNode(entry, d) end
+end
+end
+local function integrityPass(deep)
+if not enabled then return end
+watchAll()
+local bp = _LP:FindFirstChildOfClass("Backpack")
+if bp then for _, ch in ipairs(bp:GetChildren()) do tryRegister(ch) end end
+local chr = _LP.Character
+if chr then for _, ch in ipairs(chr:GetChildren()) do tryRegister(ch) end end
+for tool, entry in pairs(tracked) do
+if not tool.Parent then
+teardown(tool, false)
+else
+rebuildIfNeeded(tool, entry, deep)
+end
+end
+end
+_G.VXEZEDUELSCustomToolsRecheck = function() pcall(integrityPass, true) end
+_G.VXEZEDUELSSetCustomToolSkin = function(cat, key)
+if not ASSETS[key] or ASSETS[key].cat ~= cat then return end
+_G.VXEZEDUELSCustomToolSkins[cat] = key
+for tool, entry in pairs(tracked) do
+if tool.Parent and entry.cat == cat then
+local handle = tool:FindFirstChild("Handle")
+if handle then pcall(buildReplica, handle, key) end
+end
+end
+pcall(saveConfig)
+end
+_G.VXEZEDUELSCustomTools = {
+setEnabled = function(on)
+on = on and true or false
+enabled = on
+_G.VXEZEDUELSCustomToolsEnabled = on
+pcall(function() if toggleStates then toggleStates["Custom Tools"] = on end end)
+if on then
+watchAll()
+pcall(integrityPass, true)
+else
+for tool in pairs(tracked) do teardown(tool, true) end
+for _, c in pairs(pendingHandle) do pcall(function() c:Disconnect() end) end
+table.clear(pendingHandle)
+for container in pairs(watchers) do unwatch(container) end
+end
+end,
+isEnabled = function() return enabled end,
+}
+task.spawn(function()
+local n = 0
+while true do
+task.wait(0.4)
+if enabled then
+n = n + 1
+pcall(integrityPass, (n % 5) == 0)
+end
+end
+end)
+task.defer(function()
+if _G.VXEZEDUELSCustomTools then
+pcall(function() _G.VXEZEDUELSCustomTools.setEnabled(true) end)
+end
+end)
+end -- custom tools do
+end)()
+
+-- ============================================================================
+-- Violette Extract — Body Types + Avatar Skins + Potato Graphics (embedded)
+-- ============================================================================
+if not _G._VioletteExtractLoaded then
+_G._VioletteExtractLoaded = true
+task.spawn(function()
+local ok, err = pcall(function()
+--[[
+  Violette Extract — Body Types + Avatar Skins + Potato Graphics
+  One file. Skins selected by NAME only (no Avatar Catalog GUI).
+
+  API:
+    _G._VioletteSetPotato(true|false)
+    _G._VioletteSetBodyType("OFF"|"WOMAN"|"CLASSIC")
+    _G._VioletteSetCustomSkin(true|false)
+    _G._VioletteSetSkinByName("1")      -- id or displayName
+    _G._VioletteCycleSkin(1)            -- next (+1) / prev (-1)
+    _G._VioletteUseSkin("1")            -- enable custom skin + set name
+    _G._VioletteListSkins()             -- ordered list of skin ids
+]]
+
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local Lighting    = game:GetService("Lighting")
+local Debris      = game:GetService("Debris")
+local LocalPlayer = Players.LocalPlayer
+local LP          = LocalPlayer
+
+
+-- ============================================================================
+-- POTATO GRAPHICS
+-- ============================================================================
+do
+        _G._AdaptStartVisualStrip = function()
+            if _G._AdaptVisualStripOn then return end
+            _G._AdaptVisualStripOn = true
+            _G._AdaptVisualStripConnections = _G._AdaptVisualStripConnections or {}
+            for _, conn in ipairs(_G._AdaptVisualStripConnections) do pcall(function() conn:Disconnect() end) end
+            _G._AdaptVisualStripConnections = {}
+
+            local function isBrainrotVisual(obj)
+                local heldTool = obj:FindFirstAncestorOfClass("Tool")
+                if heldTool and LP.Character and obj:IsDescendantOf(LP.Character)
+                    and LP:GetAttribute("Stealing") == true then
+                    return true
+                end
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if player.Character and obj:IsDescendantOf(player.Character) then return false end
+                end
+                local current = obj
+                local inAnimalPodiums, animatedModel = false, false
+                for _ = 1, 10 do
+                    if not current then break end
+                    local name = string.lower(current.Name or "")
+                    if string.find(name, "brainrot", 1, true) then return true end
+                    if name == "animalpodiums" then inAnimalPodiums = true end
+                    if current:IsA("Model") and (current:FindFirstChildOfClass("AnimationController")
+                        or current:FindFirstChildOfClass("Animator")) then
+                        animatedModel = true
+                    end
+                    current = current.Parent
+                end
+                return inAnimalPodiums and animatedModel
+            end
+
+            local function strip(obj)
+                if not _G._AdaptVisualStripOn then return end
+                pcall(function()
+                    local brainrotVisual = isBrainrotVisual(obj)
+                    if obj:IsA("BasePart") then
+                        if not brainrotVisual then
+                            obj.Material = Enum.Material.SmoothPlastic
+                            obj.MaterialVariant = ""
+                        end
+                        obj.Reflectance = 0
+                        obj.CastShadow = false
+                        local partName = string.lower(obj.Name or "")
+                        if obj:FindFirstChildWhichIsA("Light", true) or string.find(partName, "light", 1, true)
+                            or string.find(partName, "lamp", 1, true) then
+                            obj.LocalTransparencyModifier = 1
+                        end
+                        if obj:FindFirstAncestorOfClass("Accessory") then
+                            obj.LocalTransparencyModifier = 1
+                        end
+                    elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") or obj:IsA("CharacterMesh") then
+                        obj:Destroy()
+                    elseif obj:IsA("FaceControls") then
+                        obj:Destroy()
+                    elseif obj:IsA("Decal") or obj:IsA("Texture") or obj:IsA("SurfaceAppearance") then
+                        if not brainrotVisual then obj:Destroy() end
+                    elseif obj:IsA("SpecialMesh") then
+                        if not brainrotVisual then obj.TextureId = "" end
+                    elseif obj:IsA("Animator") then
+                        local model = obj:FindFirstAncestorOfClass("Model")
+                        if not (model and Players:GetPlayerFromCharacter(model)) then
+                            for _, track in ipairs(obj:GetPlayingAnimationTracks()) do
+                                pcall(function() track:Stop(0); track:AdjustSpeed(0) end)
+                            end
+                            table.insert(_G._AdaptVisualStripConnections, obj.AnimationPlayed:Connect(function(track)
+                                if _G._AdaptVisualStripOn then pcall(function() track:Stop(0); track:AdjustSpeed(0) end) end
+                            end))
+                        end
+                    elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke")
+                        or obj:IsA("Fire") or obj:IsA("Sparkles") or obj:IsA("Highlight") then
+                        if obj.Name ~= "AdaptESP_HL" then obj:Destroy() end
+                    elseif obj:IsA("Light") then
+                        local sourcePart = obj:FindFirstAncestorWhichIsA("BasePart")
+                        if sourcePart then sourcePart.LocalTransparencyModifier = 1 end
+                        obj:Destroy()
+                    elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+                        obj.Image = ""
+                    elseif obj:IsA("Sky") or obj:IsA("Atmosphere") or obj:IsA("Clouds") or obj:IsA("PostEffect") then
+                        if not obj:GetAttribute("_AdaptSky") then obj:Destroy() end
+                    end
+                end)
+            end
+
+            pcall(function()
+                Lighting.GlobalShadows = false
+                Lighting.EnvironmentDiffuseScale = 0
+                Lighting.EnvironmentSpecularScale = 0
+                Lighting.FogStart = 1e9
+                Lighting.FogEnd = 1e9
+                local terrain = workspace:FindFirstChildOfClass("Terrain")
+                if terrain then
+                    terrain.Decoration = false
+                    terrain.WaterWaveSize = 0
+                    terrain.WaterWaveSpeed = 0
+                    terrain.WaterReflectance = 0
+                    terrain.WaterTransparency = 1
+                end
+                for _, effect in ipairs(Lighting:GetDescendants()) do strip(effect) end
+            end)
+
+            task.spawn(function()
+                for index, obj in ipairs(workspace:GetDescendants()) do
+                    if not _G._AdaptVisualStripOn then return end
+                    strip(obj)
+                    if index % 200 == 0 then task.wait() end
+                end
+            end)
+            table.insert(_G._AdaptVisualStripConnections, workspace.DescendantAdded:Connect(function(obj)
+                task.defer(strip, obj)
+            end))
+            table.insert(_G._AdaptVisualStripConnections, Lighting.DescendantAdded:Connect(function(obj)
+                task.defer(strip, obj)
+            end))
+        end
+
+        _G._AdaptStopVisualStrip = function()
+            _G._AdaptVisualStripOn = false
+            for _, conn in ipairs(_G._AdaptVisualStripConnections or {}) do pcall(function() conn:Disconnect() end) end
+            _G._AdaptVisualStripConnections = {}
+        end
+end
+
+-- ============================================================================
+-- KORBLOX (used by skins)
+-- ============================================================================
+do
+    _G._RaVeKorbloxMode = _G._RaVeKorbloxMode or "Off"
+    _G._RaVeKorbloxAssets = {
+        ["Left Leg"] = {
+            id = "rbxassetid://139607673",
+            targetBodyPart = "LeftUpperLeg",
+            partsToHide = {"LeftUpperLeg", "LeftLowerLeg", "LeftFoot"},
+            scale = Vector3.new(1, 1, 1),
+            audio = "rbxassetid://87998522263554",
+            offset = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, 0),
+        },
+        ["Right Leg"] = {
+            id = "rbxassetid://139607718",
+            targetBodyPart = "RightUpperLeg",
+            partsToHide = {"RightUpperLeg", "RightLowerLeg", "RightFoot"},
+            scale = Vector3.new(1, 1, 1),
+            audio = "rbxassetid://135315310485417",
+            offset = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, 0),
+        },
+    }
+
+    _G._RaVeClearKorblox = function()
+        local character = LP.Character
+        if not character then return end
+        for _, name in ipairs({
+            "Korblox_LeftLeg", "Korblox_RightLeg",
+            "RaVeKorblox_Left", "RaVeKorblox_Right",
+        }) do
+            local old = character:FindFirstChild(name)
+            if old then pcall(function() old:Destroy() end) end
+        end
+        for _, name in ipairs({
+            "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+            "RightUpperLeg", "RightLowerLeg", "RightFoot",
+        }) do
+            local limb = character:FindFirstChild(name)
+            if limb and limb:IsA("BasePart") then
+                limb.Transparency = 0
+                limb.LocalTransparencyModifier = 0
+            end
+        end
+    end
+
+    _G._RaVeAttachKorblox = function(itemName)
+        local config = _G._RaVeKorbloxAssets[itemName]
+        local character = LP.Character
+        if not config or not character then return false, "No character" end
+        local targetPart = character:FindFirstChild(config.targetBodyPart)
+        if not targetPart then return false, "Target part missing" end
+
+        local oldAsset = character:FindFirstChild("Korblox_" .. itemName:gsub("%s+", ""))
+        if oldAsset then oldAsset:Destroy() end
+
+        for _, partName in ipairs(config.partsToHide) do
+            local limb = character:FindFirstChild(partName)
+            if limb and limb:IsA("BasePart") then
+                limb.Transparency = 1
+            end
+        end
+
+        local success, objects = pcall(function() return game:GetObjects(config.id) end)
+        if not success or not objects or #objects == 0 then
+            return false, "Asset fetch failed"
+        end
+        local assetModel = objects[1]
+        assetModel.Name = "Korblox_" .. itemName:gsub("%s+", "")
+        local mainMesh = assetModel:IsA("BasePart") and assetModel or assetModel:FindFirstChildWhichIsA("BasePart", true)
+        if not mainMesh then
+            pcall(function() assetModel:Destroy() end)
+            return false, "No MeshPart in asset"
+        end
+
+        mainMesh.Size = mainMesh.Size * config.scale
+        mainMesh.CanCollide = false
+        mainMesh.CanTouch = false
+        mainMesh.CanQuery = false
+        mainMesh.Massless = true
+        mainMesh.CFrame = targetPart.CFrame * config.offset
+        local weld = Instance.new("WeldConstraint")
+        weld.Part0 = targetPart
+        weld.Part1 = mainMesh
+        weld.Parent = mainMesh
+        assetModel.Parent = character
+
+        if config.audio then
+            local sound = Instance.new("Sound")
+            sound.SoundId = config.audio
+            sound.Volume = 0.5
+            sound.Parent = mainMesh
+            sound:Play()
+            game:GetService("Debris"):AddItem(sound, 3)
+        end
+        return true, nil
+    end
+
+    _G._RaVeApplyKorblox = function(mode)
+        if mode == "Left Leg" then mode = "Left" elseif mode == "Right Leg" then mode = "Right" end
+        mode = (mode == "Left" or mode == "Right" or mode == "Both") and mode or "Off"
+        _G._RaVeClearKorblox()
+        _G._RaVeKorbloxMode = mode
+        if mode == "Left" or mode == "Both" then pcall(_G._RaVeAttachKorblox, "Left Leg") end
+        if mode == "Right" or mode == "Both" then pcall(_G._RaVeAttachKorblox, "Right Leg") end
+    end
+end
+
+-- ============================================================================
+-- BODY TYPES + AVATAR SKINS
+-- ============================================================================
+do
+
+    local _conns = {}
+    local function hubConnect(signal, handler)
+        local c = signal:Connect(handler)
+        _conns[#_conns + 1] = c
+        return c
+    end
+
+local setVlonESkinEnabled, setVlonEBodyType
+do
+local VLONE_SKINS = {
+    ["1"] = {
+        displayName = "1",
+        hats = "1744060292,439945661,1125510,1029025",
+        hair = "",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            1744060292,
+            439945661,
+            1125510,
+            1029025,
+            11748356,
+            8465506143,
+            11444217173,
+        },
+        clothing = {
+            7424637509,
+            7689651773,
+        },
+    
+    },
+    ["2"] = {
+        displayName = "2",
+        hats = "74891470",
+        hair = "16630147,6346833550,6594911228,6594919952,6823338112,7097747842",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            74891470,
+            16630147,
+            6346833550,
+            6594911228,
+            6594919952,
+            6823338112,
+            7097747842,
+        },
+        clothing = {
+            18423061209,
+            18423154566,
+        },
+    
+    },
+    ["3"] = {
+        displayName = "3",
+        hats = "215718515,439945661",
+        hair = "7183785281",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            215718515,
+            439945661,
+            7183785281,
+        },
+        clothing = {
+            15998365201,
+            7689651773,
+        },
+    
+    },
+    ["4"] = {
+        displayName = "4",
+        hats = "10159600649,439946249,17798262442,92482095662016",
+        hair = "139101716417676",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            10159600649,
+            439946249,
+            17798262442,
+            92482095662016,
+            139101716417676,
+            12490213797,
+        },
+        clothing = {
+            18766106994,
+            13925390578,
+        },
+    
+    },
+    ["5"] = {
+        displayName = "5",
+        hats = "553970961,1744060292",
+        hair = "93268856876777",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            553970961,
+            1744060292,
+            93268856876777,
+        },
+        clothing = {
+            9478068776,
+            6348682339,
+        },
+    
+    },
+    ["6"] = {
+        hats = "74891470,215718515,439945661,1016143686,1744060292,"
+            .. "10159600649,89012651581593,88365652378427",
+        hair = "126447390530523",
+        headless = true,
+        korblox = "Right",
+        accessories = {
+            74891470,
+            215718515,
+            439945661,
+            1016143686,
+            1744060292,
+            10159600649,
+            89012651581593,
+            126447390530523,
+        },
+        clothing = {
+            88032876921227,
+            108259950755140,
+        },
+        displayName = "6",
+    
+    },
+    ["7"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 9733132546, 101481154733615 },
+        displayName = "7",
+    
+    },
+    ["8"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 10796276786, 101481154733615 },
+        displayName = "8",
+    
+    },
+    ["9"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 8844377623, 101481154733615 },
+        displayName = "9",
+    
+    },
+    ["10"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 16107371158, 101481154733615 },
+        displayName = "10",
+    
+    },
+    ["11"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 15970848598, 101481154733615 },
+        displayName = "11",
+    
+    },
+    ["12"] = {
+        hats = "", hair = "111149505826763", headless = false, korblox = "Off",
+        accessories = { 111149505826763 }, clothing = { 8844377623, 101481154733615 },
+        displayName = "12",
+    
+    },
+    ["13"] = {
+        hats = "17274218093", hair = "", headless = false, korblox = "Off",
+        accessories = { 111553288808103, 17274218093, 17387240647 },
+        clothing = { 130666125397672, 91321960147976 },
+        displayName = "13",
+    
+    },
+    ["14"] = {
+        hats = "127788745429250", hair = "", headless = false, korblox = "Off",
+        accessories = { 127788745429250, 143803235928952 },
+        clothing = { 77038549270215, 16717004839 },
+        displayName = "14",
+    
+    },
+    ["15"] = {
+        hats = "8261840689", hair = "", headless = true, korblox = "Right",
+        accessories = { 8261840689 }, clothing = { 7884186381, 13063157758 },
+        displayName = "15",
+    
+    },
+    ["16"] = {
+        hats = "91950080535908", hair = "96954292222783", headless = true, korblox = "Right",
+        accessories = { 91950080535908, 96954292222783, 17309352545, 132404403424262 },
+        clothing = { 9683332649, 13063157758 },
+        displayName = "16",
+    
+    },
+    ["17"] = {
+        hats = "10997283529", hair = "", headless = true, korblox = "Off",
+        accessories = {
+            10997283529, 125085889448130,
+            115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322,
+        },
+        clothing = {},
+        displayName = "17",
+    
+    },
+    ["18"] = {
+        hats = "125157548394108", hair = "", headless = false, korblox = "Off",
+        accessories = {
+            125157548394108, 123231522991173, 74827642361405,
+            115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322,
+        },
+        clothing = {},
+        displayName = "18",
+    
+    },
+    ["19"] = {
+        hats = "136644276218918", hair = "", headless = false, korblox = "Off",
+        accessories = {
+            136644276218918, 132022106987543, 131740907052260,
+            115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322,
+        },
+        clothing = {},
+        displayName = "19",
+    
+    },
+    ["20"] = {
+        hats = "119331031817124", hair = "", headless = true, korblox = "Off",
+        accessories = {
+            119331031817124, 84952305140948,
+            115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322,
+        },
+        clothing = {},
+        displayName = "20",
+    
+    },
+    ["21"] = {
+        hats = "18902416696", hair = "", headless = true, korblox = "Off",
+        accessories = {
+            18902416696, 17739456422, 116750288839357, 12842417046, 122223069519702,
+            115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322,
+        },
+        clothing = {},
+        displayName = "21",
+    
+    },
+    ["22"] = {
+        hats = "13935333090", hair = "", headless = false, korblox = "Off",
+        accessories = { 13935333090, 16110951997, 10632503818 },
+        clothing = {},
+        displayName = "22",
+    
+    },
+    ["23"] = {
+        hats = "74891470", hair = "", headless = true, korblox = "Off",
+        accessories = { 74891470, 4390891467, 91274263831244, 128424248603010, 91151766440767, 17044638424 },
+        clothing = {},
+        displayName = "23",
+    
+    },
+    ["24"] = {
+        hats = "76479271580913", hair = "", headless = true, korblox = "Right",
+        accessories = { 76479271580913, 1402432199, 140627490971265, 128912609563885, 17449551560, 5796531729, 139607718 },
+        clothing = {},
+        displayName = "24",
+    
+    },
+    ["25"] = {
+        hats = "", hair = "", headless = false, korblox = "Both",
+        accessories = { 70414871864071, 14863917259, 133498027006138, 82277826177074 },
+        clothing = {},
+        displayName = "25",
+    
+    },
+}
+_G._KawatanSkinSets = VLONE_SKINS
+_G._KawatanSkinSetOrder = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25",
+}
+_G._VlonESkinPreset = "ORIGINAL"
+if not VLONE_SKINS[_G._KawatanSkinColor or ""] then _G._KawatanSkinColor = nil end
+_G._KawatanSkinColor = _G._KawatanSkinColor or "1"
+local function getVlonESkin()
+    return VLONE_SKINS[_G._KawatanSkinColor or "1"] or VLONE_SKINS["1"]
+end
+local KAWATAN_SKIN_COLORS = {}
+local function applyKawatanSkinColor(character)
+    local char = character or LP.Character
+    local tint = KAWATAN_SKIN_COLORS[_G._KawatanSkinColor or "1"]
+    if not char or not tint then return end
+    for _, object in ipairs(char:GetDescendants()) do
+        if object:IsA("BasePart") then
+            local current = object
+            local belongsToSkin = false
+            while current and current ~= char do
+                if current:GetAttribute("_VlonESkin") then belongsToSkin = true; break end
+                current = current.Parent
+            end
+            if belongsToSkin then object.Color = tint end
+        end
+    end
+end
+_G._KawatanApplySkinColor = applyKawatanSkinColor
+local vloneSkinEnabled = _G._VynxCustomSkin == true
+local vloneSkinToken = 0
+local vlonePreviousKorbloxMode = "Off"
+local vloneOriginalDescriptions = setmetatable({}, {__mode = "k"})
+local vloneAccessoryWatchers = setmetatable({}, {__mode = "k"})
+local function isVlonEAccessoryAllowed(assetId)
+    local id = tonumber(assetId)
+    if not id then return false end
+    local skin = getVlonESkin()
+    for _, allowed in ipairs(skin.accessories or {}) do if id == allowed then return true end end
+    for _, allowed in ipairs(skin.clothing or {}) do if id == allowed then return true end end
+    for _, list in ipairs({skin.hats, skin.hair}) do
+        for entry in tostring(list or ""):gmatch("%d+") do
+            if id == tonumber(entry) then return true end
+        end
+    end
+    return false
+end
+
+local function markVlonESkin(instance)
+    pcall(function() instance:SetAttribute("_VlonESkin", true) end)
+    return instance
+end
+
+local function clearVlonESkinObjects(character)
+    if not character then return end
+    for _, object in ipairs(character:GetDescendants()) do
+        if object:GetAttribute("_VlonESkin") then
+            pcall(function() object:Destroy() end)
+        end
+    end
+end
+
+local function restoreVlonEBodyTransparency(character)
+    if not character then return end
+    for _, partName in ipairs({
+        "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+        "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg",
+        "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+    }) do
+        local part = character:FindFirstChild(partName)
+        if part and part:IsA("BasePart") then
+            part.Transparency = 0
+            part.LocalTransparencyModifier = 0
+        end
+    end
+end
+
+clearVlonESkinObjects(LP.Character)
+restoreVlonEBodyTransparency(LP.Character)
+
+_G._VlonEBodyType = _G._VlonEBodyType or "OFF"
+;(function()
+    local SCALE_VALUES = {
+        "BodyDepthScale", "BodyHeightScale", "BodyWidthScale",
+        "HeadScale", "BodyProportionScale", "BodyTypeScale",
+    }
+    -- WOMAN uses R15 body package via ReplaceBodyPartR15 (in-place, no character respawn)
+    -- CLASSIC uses scale only
+    local BODY_TYPES = {
+        WOMAN = {
+            bundle = 239,
+            fallback = {
+                Torso = 86499666,
+                RightArm = 86499698,
+                LeftArm = 86499716,
+                LeftLeg = 86499753,
+                RightLeg = 86499793,
+            },
+            scale = {
+                BodyTypeScale = 1,
+                BodyProportionScale = 1,
+                BodyHeightScale = 1,
+                BodyWidthScale = 0.92,
+                BodyDepthScale = 0.9,
+                HeadScale = 0.95,
+            },
+        },
+        CLASSIC = {scale = {
+            BodyTypeScale = 0,
+            BodyProportionScale = 0,
+            BodyHeightScale = 1,
+            BodyWidthScale = 1,
+            BodyDepthScale = 1,
+            HeadScale = 1,
+        }},
+    }
+    _G._KawatanBodyTypes = BODY_TYPES
+    _G._KawatanBodyTypeOrder = {"OFF", "WOMAN", "CLASSIC"}
+    if _G._VlonEBodyType ~= "OFF" and not BODY_TYPES[_G._VlonEBodyType or ""] then
+        _G._VlonEBodyType = "OFF"
+    end
+
+    local originalDescriptions = setmetatable({}, {__mode = "k"})
+    local originalScales       = setmetatable({}, {__mode = "k"})
+    local packageActive        = false
+    local scaleToken           = 0
+
+    local function captureOriginal(character)
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then return end
+        if not originalDescriptions[character] then
+            local ok, description = pcall(function() return humanoid:GetAppliedDescription() end)
+            if ok and description then originalDescriptions[character] = description:Clone() end
+        end
+        if not originalScales[character] then
+            local scales = {}
+            for _, name in ipairs(SCALE_VALUES) do
+                local value = humanoid:FindFirstChild(name)
+                if value then scales[name] = value.Value end
+            end
+            originalScales[character] = scales
+        end
+    end
+    _G._KawatanCaptureBody = captureOriginal
+
+    local function getOriginalDescription(character)
+        local saved = originalDescriptions[character]
+        if saved then return saved:Clone() end
+        local ok, description = pcall(function()
+            return Players:GetHumanoidDescriptionFromUserId(LP.UserId)
+        end)
+        if ok and description then return description end
+        return nil
+    end
+
+    local function writeScales(character, scales)
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or not scales then return end
+        for name, target in pairs(scales) do
+            local value = humanoid:FindFirstChild(name)
+            if not value then
+                -- ensure scale NumberValue exists (R15)
+                local ok, nv = pcall(function()
+                    local v = Instance.new("NumberValue")
+                    v.Name = name
+                    v.Value = target
+                    v.Parent = humanoid
+                    return v
+                end)
+                if ok then value = nv end
+            end
+            if value and value:IsA("NumberValue") then
+                pcall(function() value.Value = target end)
+            end
+        end
+    end
+
+    local function watchScales(character, scales)
+        scaleToken = scaleToken + 1
+        local token = scaleToken
+        task.spawn(function()
+            while token == scaleToken and character.Parent do
+                writeScales(character, scales)
+                task.wait(0.5)
+            end
+        end)
+    end
+
+    local function restoreScales(character)
+        scaleToken = scaleToken + 1
+        writeScales(character, originalScales[character])
+    end
+
+    local function resolvePackageParts(spec)
+        local result = {}
+        for property, id in pairs(spec.fallback or {}) do result[property] = id end
+        if not spec.bundle then return result end
+        local ok, details = pcall(function()
+            return game:GetService("AssetService"):GetBundleDetailsAsync(spec.bundle)
+        end)
+        if ok and type(details) == "table" then
+            local valid = {Torso = true, RightArm = true, LeftArm = true,
+                LeftLeg = true, RightLeg = true}
+            for _, item in ipairs(details.Items or {}) do
+                local property = tostring(item.AssetType or ""):gsub("^Enum%.AvatarAssetType%.", "")
+                if valid[property] and item.Id then result[property] = item.Id end
+            end
+        end
+        return result
+    end
+
+    local SWAPPABLE = {
+        {"UpperTorso", Enum.BodyPartR15.UpperTorso},
+        {"LowerTorso", Enum.BodyPartR15.LowerTorso},
+        {"LeftUpperLeg", Enum.BodyPartR15.LeftUpperLeg},
+        {"LeftLowerLeg", Enum.BodyPartR15.LeftLowerLeg},
+        {"LeftFoot", Enum.BodyPartR15.LeftFoot},
+        {"RightUpperLeg", Enum.BodyPartR15.RightUpperLeg},
+        {"RightLowerLeg", Enum.BodyPartR15.RightLowerLeg},
+        {"RightFoot", Enum.BodyPartR15.RightFoot},
+    }
+
+    local function buildRig(description)
+        local ok, rig = pcall(function()
+            return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
+        end)
+        if not ok or not rig then
+            ok, rig = pcall(function()
+                return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+            end)
+        end
+        if ok then return rig end
+        return nil
+    end
+
+    local function reassertCosmetics(character)
+        task.defer(function()
+            if _G._RaVeKorbloxMode ~= "Off" then
+                pcall(_G._RaVeApplyKorblox, _G._RaVeKorbloxMode)
+            end
+            local wantHeadless = _G._VlonEStandaloneHeadless == true
+            if vloneSkinEnabled then
+                wantHeadless = wantHeadless or getVlonESkin().headless ~= false
+            end
+            if wantHeadless and _G._KawatanSetHeadless then
+                pcall(_G._KawatanSetHeadless, character, true)
+            end
+        end)
+    end
+
+    local function swapParts(character, humanoid, description)
+        local rig = buildRig(description)
+        if not rig then return false end
+        for _, entry in ipairs(SWAPPABLE) do
+            local source = rig:FindFirstChild(entry[1])
+            if source and source:IsA("BasePart") then
+                local replacement = source:Clone()
+                local replaced = false
+                pcall(function() replaced = humanoid:ReplaceBodyPartR15(entry[2], replacement) end)
+                if not replaced and replacement.Parent == nil then replacement:Destroy() end
+            end
+        end
+        rig:Destroy()
+        reassertCosmetics(character)
+        return true
+    end
+
+    local function restorePackage(character, humanoid)
+        if not packageActive then return true end
+        local description = getOriginalDescription(character)
+        if not description then return false end
+        local ok = swapParts(character, humanoid, description)
+        if ok then packageActive = false end
+        return ok
+    end
+
+    local function applyPackage(character, humanoid, spec)
+        local description
+        pcall(function() description = humanoid:GetAppliedDescription() end)
+        if not description then description = getOriginalDescription(character) end
+        if not description then return false end
+        for property, id in pairs(resolvePackageParts(spec)) do
+            pcall(function() description[property] = id end)
+        end
+        local ok = swapParts(character, humanoid, description)
+        if ok then packageActive = true end
+        return ok
+    end
+
+    setVlonEBodyType = function(mode)
+        if mode ~= "OFF" and not BODY_TYPES[mode] then mode = "OFF" end
+        _G._VlonEBodyType = mode
+
+        local character = LP.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then return false end
+        captureOriginal(character)
+        if humanoid.RigType ~= Enum.HumanoidRigType.R15 then return false end
+
+        restoreScales(character)
+        if mode == "OFF" then
+            pcall(restorePackage, character, humanoid)
+            reassertCosmetics(character)
+            return true
+        end
+
+        local spec = BODY_TYPES[mode]
+        local ok = true
+        -- Woman package: swap body parts in place (ReplaceBodyPartR15) — does not LoadCharacter
+        if spec and spec.bundle then
+            ok = applyPackage(character, humanoid, spec)
+        end
+        if spec and spec.scale then
+            writeScales(character, spec.scale)
+            watchScales(character, spec.scale)
+        end
+        reassertCosmetics(character)
+        return ok
+    end
+
+    if LP.Character then captureOriginal(LP.Character) end
+    hubConnect(LP.CharacterAdded, function(character)
+        packageActive = false
+        scaleToken = scaleToken + 1
+        character:WaitForChild("Humanoid", 5)
+        captureOriginal(character)
+        if _G._VlonEBodyType ~= "OFF" then
+            task.wait(0.5)
+            pcall(setVlonEBodyType, _G._VlonEBodyType)
+        end
+    end)
+
+    task.spawn(function()
+        task.wait(1.1)
+        if _G._VlonEBodyType and _G._VlonEBodyType ~= "OFF" then
+            pcall(setVlonEBodyType, _G._VlonEBodyType)
+        end
+    end)
+end)()
+
+local vloneDescriptionPropertyByAssetType = {
+    [8] = "HatAccessory", [41] = "HairAccessory", [42] = "FaceAccessory",
+    [43] = "NeckAccessory", [44] = "ShouldersAccessory", [45] = "FrontAccessory",
+    [46] = "BackAccessory", [47] = "WaistAccessory", [64] = "TShirtAccessory",
+    [65] = "ShirtAccessory", [66] = "PantsAccessory", [67] = "JacketAccessory",
+    [68] = "SweaterAccessory", [69] = "ShortsAccessory", [70] = "LeftShoeAccessory",
+    [71] = "RightShoeAccessory", [72] = "DressSkirtAccessory",
+}
+
+local function attachVlonEAccessory(character, humanoid, accessory)
+    if not accessory or not accessory:IsA("Accessory") then return false end
+    markVlonESkin(accessory)
+    pcall(function() humanoid:AddAccessory(accessory) end)
+    if accessory.Parent ~= character then accessory.Parent = character end
+
+    local handle = accessory:FindFirstChild("Handle")
+    if not handle or not handle:IsA("BasePart") then return accessory.Parent == character end
+    if handle:FindFirstChild("AccessoryWeld") then return true end
+    local handleAttachment = handle:FindFirstChildWhichIsA("Attachment")
+    if not handleAttachment then return accessory.Parent == character end
+    local bodyAttachment
+    for _, object in ipairs(character:GetDescendants()) do
+        if object:IsA("Attachment") and object.Name == handleAttachment.Name
+            and not object:IsDescendantOf(accessory) then
+            bodyAttachment = object
+            break
+        end
+    end
+    local bodyPart = bodyAttachment and bodyAttachment.Parent
+    if bodyPart and bodyPart:IsA("BasePart") then
+        handle.Anchored = false
+        handle.CanCollide = false
+        handle.CanTouch = false
+        handle.CanQuery = false
+        handle.Massless = true
+        handle.CFrame = bodyPart.CFrame * bodyAttachment.CFrame * handleAttachment.CFrame:Inverse()
+        local weld = Instance.new("WeldConstraint")
+        weld.Name = "VlonEAccessoryWeld"
+        weld.Part0, weld.Part1, weld.Parent = bodyPart, handle, handle
+    end
+    return true
+end
+
+local function ensureVlonEHats(character, humanoid)
+    local skin = getVlonESkin()
+    local description = Instance.new("HumanoidDescription")
+    description.HatAccessory = skin.hats or ""
+    local rig
+    local ok = pcall(function()
+        rig = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+    end)
+    if not ok or not rig then
+        pcall(function()
+            rig = Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
+        end)
+    end
+    description:Destroy()
+    if not rig then return false end
+    local added = false
+    for _, sourceAccessory in ipairs(rig:GetChildren()) do
+        if sourceAccessory:IsA("Accessory") then
+            local duplicate = character:FindFirstChild(sourceAccessory.Name)
+            if not duplicate then
+                local clone = sourceAccessory:Clone()
+                if attachVlonEAccessory(character, humanoid, clone) then added = true end
+            end
+        end
+    end
+    rig:Destroy()
+    return added
+end
+
+local function addVlonEAssetToDescription(description, assetId)
+    local ok, info = pcall(function()
+        return game:GetService("MarketplaceService"):GetProductInfo(assetId, Enum.InfoType.Asset)
+    end)
+    if not ok or not info then return false end
+    local assetType = tonumber(info.AssetTypeId)
+    if assetType == 11 then
+        description.Shirt = assetId
+        return true
+    elseif assetType == 12 then
+        description.Pants = assetId
+        return true
+    elseif assetType == 2 then
+        description.GraphicTShirt = assetId
+        return true
+    end
+    local property = vloneDescriptionPropertyByAssetType[assetType]
+    if not property then return false end
+    local current = ""
+    pcall(function() current = tostring(description[property] or "") end)
+    pcall(function()
+        description[property] = current == "" and tostring(assetId) or (current .. "," .. tostring(assetId))
+    end)
+    return true
+end
+
+;(function()
+    local function idInList(list, id)
+        for entry in tostring(list or ""):gmatch("%d+") do
+            if tonumber(entry) == id then return true end
+        end
+        return false
+    end
+    local PREVIEW_CLEAR = {
+        "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory",
+        "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory",
+        "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory",
+        "ShortsAccessory", "TShirtAccessory", "DressSkirtAccessory",
+    }
+
+    _G._KawatanBuildSetDescription = function(setName)
+        local skin = VLONE_SKINS[setName]
+        if not skin then return nil end
+
+        local base
+        pcall(function()
+            local humanoid = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then base = humanoid:GetAppliedDescription() end
+        end)
+        if not base then
+            pcall(function() base = Players:GetHumanoidDescriptionFromUserId(LP.UserId) end)
+        end
+
+        local description = base and base:Clone() or Instance.new("HumanoidDescription")
+        if not base then
+            local tone = Color3.fromRGB(204, 142, 105)
+            for _, property in ipairs({"HeadColor", "TorsoColor", "LeftArmColor",
+                "RightArmColor", "LeftLegColor", "RightLegColor"}) do
+                pcall(function() description[property] = tone end)
+            end
+        end
+        for _, property in ipairs(PREVIEW_CLEAR) do
+            pcall(function() description[property] = "" end)
+        end
+        pcall(function() description.Shirt = 0 end)
+        pcall(function() description.Pants = 0 end)
+        pcall(function() description.GraphicTShirt = 0 end)
+        pcall(function()
+            description.HatAccessory = skin.hats or ""
+            description.HairAccessory = skin.hair or ""
+        end)
+        for _, assetId in ipairs(skin.accessories or {}) do
+            if not idInList(skin.hats, assetId) and not idInList(skin.hair, assetId) then
+                pcall(addVlonEAssetToDescription, description, assetId)
+            end
+        end
+        for _, assetId in ipairs(skin.clothing or {}) do
+            pcall(addVlonEAssetToDescription, description, assetId)
+        end
+        return description
+    end
+end)()
+
+local function addVlonEAsset(character, humanoid, assetId)
+    for _, existing in ipairs(character:GetChildren()) do
+        if existing:IsA("Accessory") then
+            local sameAsset = false
+            pcall(function() sameAsset = tonumber(existing.SourceAssetId) == tonumber(assetId) end)
+            if sameAsset then return true end
+        end
+    end
+    local ok, objects = pcall(function()
+        return game:GetObjects("rbxassetid://" .. tostring(assetId))
+    end)
+    if not ok or type(objects) ~= "table" or #objects == 0 then
+        local loaded
+        local insertOk = pcall(function()
+            loaded = game:GetService("InsertService"):LoadAsset(assetId)
+        end)
+        if insertOk and loaded then objects = {loaded} else return false end
+    end
+    local added = false
+    for _, rootObject in ipairs(objects) do
+        local candidates = {}
+        if rootObject:IsA("Accessory") or rootObject:IsA("Shirt")
+            or rootObject:IsA("Pants") or rootObject:IsA("ShirtGraphic") then
+            table.insert(candidates, rootObject)
+        else
+            for _, child in ipairs(rootObject:GetDescendants()) do
+                if child:IsA("Accessory") or child:IsA("Shirt")
+                    or child:IsA("Pants") or child:IsA("ShirtGraphic") then
+                    table.insert(candidates, child)
+                end
+            end
+        end
+        for _, candidate in ipairs(candidates) do
+            local clone = markVlonESkin(candidate:Clone())
+            if clone:IsA("Accessory") then
+                attachVlonEAccessory(character, humanoid, clone)
+            else
+                for _, existing in ipairs(character:GetChildren()) do
+                    if existing.ClassName == clone.ClassName then existing:Destroy() end
+                end
+                clone.Parent = character
+            end
+            added = true
+        end
+        pcall(function() rootObject:Destroy() end)
+    end
+    return added
+end
+
+local function addVlonEBodyPart(character, property, assetId)
+    local ok, objects = pcall(function()
+        return game:GetObjects("rbxassetid://" .. tostring(assetId))
+    end)
+    if not ok or not objects or not objects[1] then return false end
+    local source = objects[1]
+    local container = markVlonESkin(Instance.new("Folder"))
+    container.Name = "VlonEBody_" .. property
+    container.Parent = character
+    local matched = false
+    local sourceParts = source:IsA("BasePart") and {source} or source:GetDescendants()
+    for _, part in ipairs(sourceParts) do
+        if part:IsA("BasePart") then
+            local target = character:FindFirstChild(part.Name)
+            if target and target:IsA("BasePart") and target.Name ~= "HumanoidRootPart" then
+                target.Transparency = 1
+                local clone = markVlonESkin(part:Clone())
+                clone.Anchored = false; clone.CanCollide = false; clone.CanTouch = false
+                clone.CanQuery = false; clone.Massless = true; clone.CFrame = target.CFrame
+                for _, joint in ipairs(clone:GetDescendants()) do
+                    if joint:IsA("JointInstance") or joint:IsA("Constraint") then joint:Destroy() end
+                end
+                clone.Parent = container
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0, weld.Part1, weld.Parent = target, clone, clone
+                matched = true
+            end
+        end
+    end
+    pcall(function() source:Destroy() end)
+    if not matched then container:Destroy() end
+    return matched
+end
+
+local function setVlonEHeadless(character, enabled)
+    local head = character and character:FindFirstChild("Head")
+    if not head then return end
+    local transparency = enabled and 1 or 0
+    head.Transparency = transparency
+    head.LocalTransparencyModifier = transparency
+    for _, object in ipairs(head:GetChildren()) do
+        if object:IsA("Decal") or object:IsA("Texture") or object:IsA("BasePart") then
+            object.Transparency = transparency
+            if object:IsA("BasePart") then object.LocalTransparencyModifier = transparency end
+        end
+    end
+end
+_G._KawatanSetHeadless = setVlonEHeadless
+
+local function applyVlonESkin(character)
+    local char = character or LP.Character
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return false end
+    -- CharacterAdded can fire through several independent feature handlers.
+    -- Serialize cosmetic application per character so accessories are not
+    -- repeatedly cloned/replaced by competing handlers.
+    local wantedSkin = tostring(_G._KawatanSkinColor or "1")
+    if char:GetAttribute("_SurfVlonEApplied") == wantedSkin then return true end
+    if char:GetAttribute("_SurfVlonEApplying") == true then return false end
+    char:SetAttribute("_SurfVlonEApplying", true)
+    local function finish(result)
+        pcall(function()
+            char:SetAttribute("_SurfVlonEApplying", nil)
+            if result == true then char:SetAttribute("_SurfVlonEApplied", wantedSkin) end
+        end)
+        return result
+    end
+    vloneSkinToken = vloneSkinToken + 1
+    local token = vloneSkinToken
+    restoreVlonEBodyTransparency(char)
+    clearVlonESkinObjects(char)
+
+    local original
+    pcall(function() original = humanoid:GetAppliedDescription() end)
+    if original and not vloneOriginalDescriptions[char] then
+        vloneOriginalDescriptions[char] = original:Clone()
+    end
+    for _, object in ipairs(char:GetChildren()) do
+        if object:IsA("Accessory") or object:IsA("Accoutrement") then
+            pcall(function() object:Destroy() end)
+        end
+    end
+    if vloneAccessoryWatchers[char] then vloneAccessoryWatchers[char]:Disconnect() end
+    vloneAccessoryWatchers[char] = char.ChildAdded:Connect(function(object)
+        if not vloneSkinEnabled or not (object:IsA("Accessory") or object:IsA("Accoutrement")) then return end
+        task.defer(function()
+            if not object.Parent or object:GetAttribute("_VlonESkin") then return end
+            local sourceId = 0
+            pcall(function() sourceId = tonumber(object.SourceAssetId) or 0 end)
+            if not isVlonEAccessoryAllowed(sourceId) then
+                pcall(function() object:Destroy() end)
+            end
+        end)
+    end)
+    local appliedDescription
+    if original then
+        local skinDescription = original:Clone()
+        for _, property in ipairs({
+            "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory",
+            "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory",
+            "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory",
+            "ShortsAccessory", "TShirtAccessory", "DressSkirtAccessory",
+        }) do
+            pcall(function() skinDescription[property] = "" end)
+        end
+        pcall(function() skinDescription.Shirt = 0 end)
+        pcall(function() skinDescription.Pants = 0 end)
+        pcall(function() skinDescription.GraphicTShirt = 0 end)
+        pcall(function()
+            skinDescription.HatAccessory = getVlonESkin().hats or ""
+            skinDescription.HairAccessory = getVlonESkin().hair or ""
+        end)
+        for _, assetId in ipairs(getVlonESkin().clothing) do
+            pcall(addVlonEAssetToDescription, skinDescription, assetId)
+        end
+
+        pcall(function() humanoid:ApplyDescription(skinDescription) end)
+    end
+
+    task.wait()
+    if not vloneSkinEnabled or token ~= vloneSkinToken or not char.Parent then return finish(false) end
+    pcall(function() appliedDescription = humanoid:GetAppliedDescription() end)
+    for _, assetId in ipairs(getVlonESkin().accessories) do addVlonEAsset(char, humanoid, assetId) end
+    pcall(ensureVlonEHats, char, humanoid)
+    for _, assetId in ipairs(getVlonESkin().clothing) do addVlonEAsset(char, humanoid, assetId) end
+    applyKawatanSkinColor(char)
+    task.delay(0.35, function() if char.Parent then applyKawatanSkinColor(char) end end)
+    setVlonEHeadless(char, getVlonESkin().headless ~= false
+        or _G._VlonEStandaloneHeadless == true)
+    local korbloxLegs = getVlonESkin().korblox or "Right"
+    if _G._KawatanKorbloxUserSet then
+        korbloxLegs = _G._RaVeKorbloxMode or korbloxLegs
+    end
+    _G._RaVeKorbloxMode = korbloxLegs
+    pcall(_G._RaVeApplyKorblox, korbloxLegs)
+    if _G._VlonEBodyType ~= "OFF" then task.defer(setVlonEBodyType, _G._VlonEBodyType) end
+    return true
+end
+
+local function clearVlonESkin(character)
+    vloneSkinToken = vloneSkinToken + 1
+    local char = character or LP.Character
+    if not char then return end
+    pcall(function() char:SetAttribute("_SurfVlonEApplied", nil) end)
+    if vloneAccessoryWatchers[char] then
+        vloneAccessoryWatchers[char]:Disconnect()
+        vloneAccessoryWatchers[char] = nil
+    end
+    clearVlonESkinObjects(char)
+    restoreVlonEBodyTransparency(char)
+    pcall(_G._RaVeClearKorblox)
+    _G._RaVeKorbloxMode = vlonePreviousKorbloxMode or "Off"
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    local original = vloneOriginalDescriptions[char]
+    if humanoid and original then
+        local restored = pcall(function() humanoid:ApplyDescriptionClientServer(original:Clone()) end)
+        if not restored then restored = pcall(function() humanoid:ApplyDescriptionReset(original:Clone()) end) end
+        if not restored then pcall(function() humanoid:ApplyDescription(original:Clone()) end) end
+    end
+    local keepHeadless = _G._VlonEStandaloneHeadless == true
+    setVlonEHeadless(char, keepHeadless)
+    if keepHeadless then task.delay(0.25, function() setVlonEHeadless(char, true) end) end
+    if _G._RaVeKorbloxMode ~= "Off" then
+        task.delay(0.2, function() pcall(_G._RaVeApplyKorblox, _G._RaVeKorbloxMode) end)
+    end
+end
+
+setVlonESkinEnabled = function(on)
+    if on and not vloneSkinEnabled then
+        vlonePreviousKorbloxMode = _G._RaVeKorbloxMode or "Off"
+    end
+    vloneSkinEnabled = on and true or false
+    _G._VynxCustomSkin = vloneSkinEnabled
+    if vloneSkinEnabled then
+        task.spawn(applyVlonESkin, LP.Character)
+    else
+        clearVlonESkin(LP.Character)
+    end
+end
+
+hubConnect(LP.CharacterAdded, function(character)
+    if not vloneSkinEnabled then return end
+    character:WaitForChild("Humanoid", 3)
+    if vloneSkinEnabled then task.spawn(applyVlonESkin, character) end
+end)
+end
+
+    _G._VioletteSetCustomSkin = function(on) return setVlonESkinEnabled(on) end
+    _G._VioletteSetBodyType   = function(mode) return setVlonEBodyType(mode) end
+
+    _G._VioletteCosmeticsRuntime = {
+        Destroy = function()
+            for _, c in ipairs(_conns) do pcall(function() c:Disconnect() end) end
+            _conns = {}
+            _G._VioletteCosmeticsRuntime = nil
+        end,
+    }
+end
+
+
+-- ---------------------------------------------------------------------------
+-- Name-only skin API (no second GUI)
+-- ---------------------------------------------------------------------------
+_G._VioletteListSkins = function()
+    return _G._KawatanSkinSetOrder or {}
+end
+
+_G._VioletteSetSkinByName = function(name)
+    name = tostring(name or "")
+    local sets = _G._KawatanSkinSets or {}
+    local order = _G._KawatanSkinSetOrder or {}
+    local resolved = nil
+    if sets[name] then
+        resolved = name
+    else
+        for _, id in ipairs(order) do
+            local s = sets[id]
+            if s and tostring(s.displayName or id) == name then
+                resolved = id
+                break
+            end
+        end
+    end
+    if not resolved then
+        warn("[VioletteExtract] Unknown skin:", name)
+        return false
+    end
+    _G._KawatanSkinColor = resolved
+    if _G._VynxCustomSkin and _G._VioletteSetCustomSkin then
+        task.spawn(function() pcall(_G._VioletteSetCustomSkin, true) end)
+    end
+    local label = (sets[resolved] and sets[resolved].displayName) or resolved
+    print("[VioletteExtract] Skin ->", resolved, "(" .. tostring(label) .. ")")
+    return true
+end
+
+_G._VioletteCycleSkin = function(dir)
+    dir = (tonumber(dir) or 1) >= 0 and 1 or -1
+    local order = _G._KawatanSkinSetOrder or {}
+    if #order == 0 then return false end
+    local cur = _G._KawatanSkinColor or order[1]
+    local idx = 1
+    for i, id in ipairs(order) do
+        if id == cur then idx = i; break end
+    end
+    idx = ((idx - 1 + dir) % #order) + 1
+    return _G._VioletteSetSkinByName(order[idx])
+end
+
+_G._VioletteUseSkin = function(name)
+    _G._VynxCustomSkin = true
+    _G._VioletteSetSkinByName(name)
+    if _G._VioletteSetCustomSkin then
+        pcall(_G._VioletteSetCustomSkin, true)
+    end
+end
+
+_G._VioletteSetPotato = function(on)
+    if on then pcall(_G._AdaptStartVisualStrip) else pcall(_G._AdaptStopVisualStrip) end
+end
+
+print("[VioletteExtract] Ready")
+print("  Potato : _G._VioletteSetPotato(true)")
+print("  Body   : _G._VioletteSetBodyType('WOMAN'|'CLASSIC'|'OFF')")
+print("  Skin   : _G._VioletteUseSkin('1')  or  _G._VioletteCycleSkin(1)")
+print("  Skins  :", table.concat(_G._KawatanSkinSetOrder or {}, ", "))
+
+end)
+if not ok then
+warn("[Vest] VioletteExtract load error: " .. tostring(err))
+else
+print("[Vest] VioletteExtract embedded OK")
+end
+end)
+end
+("[Vest] VioletteExtract embedded OK")
+end
+end)
+end
